@@ -27,10 +27,10 @@ Experimental KDE neon 6 support for core26
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The :ref:`KDE neon 6 extension <reference-kde-neon-extensions>` now has experimental
-support for core26 snaps. Kvantum theming is bundled with the KF6 content snap, so
-apps render correctly in LXQt environments without an extra content plug. Additionally,
-projects that use PySide6 can opt in by declaring the ``kde-pyside6-core26-sdk`` snap in
-a part's ``build-snaps``.
+support for core26 snaps. Kvantum theming is bundled with the content snap for KDE
+Frameworks 6, so apps render correctly in LXQt environments without an extra content
+plug. Projects that use PySide6 can opt in by declaring the ``kde-pyside6-core26-sdk``
+snap in a part's ``build-snaps``.
 
 To enable experimental extensions, see :ref:`how-to-enable-experimental-extensions`.
 
@@ -50,9 +50,9 @@ with patching binaries.
 Pause progressive releases
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The :ref:`release command <ref_commands_release>` now accepts a ``--pause``
-flag to pause a progressive release. The :ref:`manage revisions and releases
-<how-to-manage-revisions-and-releases>` guide explains how this flag is used.
+Progressive releases can now be paused by passing the ``--pause`` flag to the
+:ref:`release command <ref_commands_release>`. The
+:ref:`how-to-manage-revisions-and-releases` details this flag's usage.
 
 
 Performance improvements
@@ -63,23 +63,23 @@ Snapcraft 9.3 includes the following performance improvements.
 Faster configure hook runs
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Snapcraft's configure hook has been simplified and imports fewer modules. It now runs
-about five times faster, which can avoid the five minute timeout for configure hooks in
-slow environments, such as emulated RISCV64 systems.
+The configure hook now imports fewer modules and runs about five times faster. This
+prevents the configure hook for Snapcraft itself from timing out in slower environments
+like emulated RISC-V 64-bit systems.
 
 Faster stage and prime filtering
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Previously, the stage and prime steps slowed down quadratically as the number of
-excluded files and directories grew. Filtering now scales linearly with the size of the
-snap's payload. For projects that exclude tens of thousands of files, this can speed up
-the stage and prime steps by several orders of magnitude.
+excluded files and directories grew. This filtering now scales linearly with the size of
+the snap's payload. For projects that exclude tens of thousands of files, this can speed
+up the stage and prime steps by several orders of magnitude.
 
 Faster binary patching
 ~~~~~~~~~~~~~~~~~~~~~~
 
-With the patchelf update, Snapcraft now makes half as many patchelf calls when
-patching binaries. This cuts the time spent patching by up to 35%.
+With the patchelf update, Snapcraft now patches binaries with half as many patchelf
+calls. This cuts the time spent patching by up to 35%.
 
 
 Backwards-incompatible changes
@@ -90,15 +90,20 @@ The following changes are incompatible with previous versions of Snapcraft.
 KDE neon 6 changes for core22 and core24
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The ``kde-neon-6`` extension no longer connects to the ``gtk-2-themes`` plug for
+The KDE Neon 6 extension no longer connects to the ``gtk-2-themes`` plug for
 core22 and core24 snaps. GTK2 themes aren't usable by Qt6 applications and the
 GTK2 theme folders they expose inside the confinement could break the GTK3 platform
 theme.
 
 Core24 snaps no longer get the ``/usr/share/libdrm`` and ``/usr/share/drirc.d``
 layouts from the extension. If the application needs them, add the layouts
-in your project file. For example, for libdrm, add ``/usr/share/libdrm: {bind:
-$SNAP/kf6/usr/share/libdrm}`` as a layout.
+in your project file. To add the libdrm layout, for example, you'd declare:
+
+.. code-block:: yaml
+
+    layout:
+      /usr/share/libdrm:
+        bind: $SNAP/kf6/usr/share/libdrm
 
 The extension no longer connects the ``lxqt-support`` content snap and the
 ``/usr/share/Kvantum`` layout was removed. To keep Kvantum theming on core22 and core24,
@@ -106,8 +111,8 @@ declare an ``lxqt-support-<base>`` content plug and the ``/usr/share/Kvantum`` l
 your project file.
 
 Finally, core22 and core24 snaps no longer get the ``libglx-dev``, ``libgl-dev``, and
-``libglvnd-dev`` build-packages from the extension. If your build requires them,
-add them to your part's :ref:`build-packages <PartSpec.build_packages>`.
+``libglvnd-dev`` build packages from the extension. If your build requires them,
+add them to your part's :ref:`build-packages <PartSpec.build_packages>` key.
 
 Fixed bugs and issues
 ---------------------
