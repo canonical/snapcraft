@@ -17,7 +17,9 @@ This a family of extensions for two versions of KDE neon paired with Qt:
 Compatibility
 -------------
 
-The KDE neon 6 extension is supported with the core24 and core22 bases.
+The KDE neon 6 extension is supported with the core22, core24, and core26 bases.
+Core26 support is experimental. To use it, :ref:`enable experimental extensions
+<how-to-enable-experimental-extensions>`.
 
 The KDE neon 5 extension is supported with the core22 base. An older version of
 the extension is also available for core20.
@@ -75,10 +77,6 @@ The extension automatically includes the required plugs for these runtime librar
         plugs:
           desktop:
             mount-host-font-cache: false
-          gtk-2-themes:
-            interface: content
-            target: $SNAP/data-dir/themes
-            default-provider: gtk-common-themes
           gtk-3-themes:
             interface: content
             target: $SNAP/data-dir/themes
@@ -226,13 +224,13 @@ The KDE neon 6 extension adds the following :ref:`layouts <reference-layouts>`.
 
         layout:
           /usr/share/X11:
-            symlink: $SNAP/kf6/usr/share/X11
+            bind: $SNAP/kf6/usr/share/X11
           /usr/share/qt6:
             symlink: $SNAP/kf6/usr/share/qt6
-          /usr/share/libdrm:
-            bind: $SNAP/gpu-2404/libdrm
-          /usr/share/drirc.d:
-            symlink: $SNAP/gpu-2404/drirc.d
+
+The core22 base adds a ``/usr/share/libdrm`` layout, bound to the KF6 content snap.
+The experimental core26 base adds ``/usr/share/Kvantum`` and
+``/usr/libexec/glycin-loaders`` layouts.
 
 
 Included hooks
@@ -266,7 +264,7 @@ text has been altered for ease of reading.
             .. literalinclude:: code/kde-neon-6-extension-keysmith-expanded.diff
                 :language: diff
                 :lines: 3-
-                :emphasize-lines: 45-51, 65-125, 133-141, 143-145, 147-174, 182-185
+                :emphasize-lines: 45-51, 65-118, 126-134, 136-138, 140-163, 171-174
 
     .. tab-item:: KDE neon 5
 
