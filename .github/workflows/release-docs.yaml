@@ -12,6 +12,6 @@ jobs:
       contents: write
     uses: canonical/starflow/.github/workflows/release-docs.yaml@main
     with:
-      rtd-project: canonical-snapcraft
+      rtd-project: canonical-snapcraft-proxy
     secrets:
       RTD_TOKEN: ${{ secrets.RTD_TOKEN }}
