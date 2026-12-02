@@ -88,16 +88,8 @@ To build an Electron-based snap with the built-in tooling:
 The builder will generate a snap in the ``dist/`` directory.
 
 
-Craft a snap from Electron source
-----------------------------------
-
-For apps that are open source, you can build the Electron application directly
-from its source repository instead of repackaging a pre-built binary. This
-approach is more transparent and reproducible.
-
-
-Example Signal Desktop project file
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Example project file for Signal Desktop
+----------------------------------------
 
 The following code comprises the project file of `Signal Desktop
 <https://github.com/snapcrafters/signal-desktop>`_, a privacy-focused messaging
@@ -205,17 +197,15 @@ using ``pnpm``, demonstrating how to craft a snap from an Electron source tree.
 Electron parts
 ~~~~~~~~~~~~~~
 
-In the ``signal-desktop`` part above, the ``dump`` plugin is used together
-with ``override-build`` to compile the application via ``pnpm`` before staging
-the output. The ``node-runtime`` part installs the ``pnpm`` package manager in
+In the ``signal-desktop`` part, the :ref:`craft_parts_dump_plugin` is used
+together with ``override-build`` to compile the application via ``pnpm`` before
+staging the output. The ``node-runtime`` part installs the ``pnpm`` package manager in
 isolation so that Signal's workspace hooks do not interfere with the
 bootstrapping step.
 
-This pattern — pulling source from the upstream Git repository, pinning the
-package manager to the version declared in ``devEngines.packageManager``,
-installing Node.js at the required version, and running the project's full
-build sequence — is the recommended approach when you want a reproducible,
-auditable build rather than repackaging a pre-built binary.
+This pattern pulls source from the upstream Git repository, pins the package
+manager to the version declared in ``devEngines.packageManager``, installs
+Node.js at the required version, and runs the project's full build sequence.
 
 The ``stage-packages`` list in ``signal-desktop`` supplies the Electron runtime
 libraries (such as ``libnss3``) that the packaged binary requires on a
