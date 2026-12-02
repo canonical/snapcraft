@@ -184,6 +184,28 @@ def test_apply_yaml_defines_root_packages(minimal_yaml_data, key, value):
     }
 
 
+@pytest.mark.parametrize(
+    ("build_for", "expected_assumes"),
+    [
+        pytest.param("amd64", ["snapd2.55.5"], id="other-arch"),
+        pytest.param("riscv64", ["snapd2.55.5", "isa-riscv64-rva23"], id="target-arch"),
+    ],
+)
+def test_apply_yaml_processes_assumes_grammar(
+    minimal_yaml_data, build_for, expected_assumes
+):
+    minimal_yaml_data["assumes"] = [
+        "snapd2.55.5",
+        {"to riscv64": ["isa-riscv64-rva23"]},
+    ]
+
+    yaml_data = yaml_utils.apply_yaml(
+        minimal_yaml_data, build_on="amd64", build_for=build_for
+    )
+
+    assert yaml_data["assumes"] == expected_assumes
+
+
 def test_get_base(mocker):
     mock_get_effective_base = mocker.patch(
         "snapcraft.parts.yaml_utils.utils.get_effective_base",

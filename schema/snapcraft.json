@@ -879,9 +879,7 @@
         "assumes": {
           "description": "The minimum version of snapd and its features that the snap requires from the host.",
           "examples": ["[snapd2.66, common-data-dir]"],
-          "items": {
-            "type": "string"
-          },
+          "items": {},
           "title": "Assumes",
           "type": "array",
           "uniqueItems": true
@@ -1465,9 +1463,7 @@
         "assumes": {
           "description": "The minimum version of snapd and its features that the snap requires from the host.",
           "examples": ["[snapd2.66, common-data-dir]"],
-          "items": {
-            "type": "string"
-          },
+          "items": {},
           "title": "Assumes",
           "type": "array",
           "uniqueItems": true
@@ -2052,9 +2048,7 @@
         "assumes": {
           "description": "The minimum version of snapd and its features that the snap requires from the host.",
           "examples": ["[snapd2.66, common-data-dir]"],
-          "items": {
-            "type": "string"
-          },
+          "items": {},
           "title": "Assumes",
           "type": "array",
           "uniqueItems": true
@@ -2629,9 +2623,7 @@
         "assumes": {
           "description": "The minimum version of snapd and its features that the snap requires from the host.",
           "examples": ["[snapd2.66, common-data-dir]"],
-          "items": {
-            "type": "string"
-          },
+          "items": {},
           "title": "Assumes",
           "type": "array",
           "uniqueItems": true
@@ -3367,9 +3359,7 @@
         "assumes": {
           "description": "The minimum version of snapd and its features that the snap requires from the host.",
           "examples": ["[snapd2.66, common-data-dir]"],
-          "items": {
-            "type": "string"
-          },
+          "items": {},
           "title": "Assumes",
           "type": "array",
           "uniqueItems": true
@@ -3962,9 +3952,7 @@
         "assumes": {
           "description": "The minimum version of snapd and its features that the snap requires from the host.",
           "examples": ["[snapd2.66, common-data-dir]"],
-          "items": {
-            "type": "string"
-          },
+          "items": {},
           "title": "Assumes",
           "type": "array",
           "uniqueItems": true
@@ -4558,9 +4546,7 @@
         "assumes": {
           "description": "The minimum version of snapd and its features that the snap requires from the host.",
           "examples": ["[snapd2.66, common-data-dir]"],
-          "items": {
-            "type": "string"
-          },
+          "items": {},
           "title": "Assumes",
           "type": "array",
           "uniqueItems": true
@@ -5135,9 +5121,7 @@
         "assumes": {
           "description": "The minimum version of snapd and its features that the snap requires from the host.",
           "examples": ["[snapd2.66, common-data-dir]"],
-          "items": {
-            "type": "string"
-          },
+          "items": {},
           "title": "Assumes",
           "type": "array",
           "uniqueItems": true
@@ -5930,9 +5914,7 @@
         "assumes": {
           "description": "The minimum version of snapd and its features that the snap requires from the host.",
           "examples": ["[snapd2.66, common-data-dir]"],
-          "items": {
-            "type": "string"
-          },
+          "items": {},
           "title": "Assumes",
           "type": "array",
           "uniqueItems": true
@@ -6530,9 +6512,7 @@
         "assumes": {
           "description": "The minimum version of snapd and its features that the snap requires from the host.",
           "examples": ["[snapd2.66, common-data-dir]"],
-          "items": {
-            "type": "string"
-          },
+          "items": {},
           "title": "Assumes",
           "type": "array",
           "uniqueItems": true

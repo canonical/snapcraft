@@ -1721,6 +1721,8 @@ class Project(models.Project):
     - ``snap-env`` for declaring runtime environment variables in the project file.
     - ``command-chain`` for chaining commands in apps and hooks in the project file.
     - ``kernel-assets`` for kernel assets declared in a gadget snap project file.
+
+    This key accepts advanced grammar.
     """
 
     hooks: dict[str, Hook] | None = pydantic.Field(
