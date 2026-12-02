@@ -179,7 +179,6 @@ this release.
 :literalref:`@Kyuyrii <https://github.com/Kyuyrii>`,
 :literalref:`@lczyk <https://github.com/lczyk>`,
 :literalref:`@lengau <https://github.com/lengau>`,
-:literalref:`@LoweRAM <https://github.com/LoweRAM>`,
 :literalref:`@medubelko <https://github.com/medubelko>`,
 :literalref:`@mr-cal <https://github.com/mr-cal>`,
 :literalref:`@ScarlettGatelyMoore <https://github.com/ScarlettGatelyMoore>`,
