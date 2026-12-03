@@ -20,7 +20,7 @@ classifiers = [
 dependencies = [
   "catkin-pkg==1.1.1; sys_platform == 'linux'",
   "click>=8.3.3",
-  "craft-application[remote]>=7.5.0",
+  "craft-application[remote]>=7.5.1",
   "craft-archives>=2.2.2",
   "craft-cli>=3.5.0",
   "craft-grammar>=2.3.0",
@@ -91,7 +91,6 @@ docs-sphinx-stack = [
   "canonical-sphinx~=0.6",
   "myst-parser~=4.0",
   "packaging~=26.1",
-  "rst2html>=2020.7.4",
   "sphinx-autobuild>=2024.10.3",
   # "sphinx-config-options~=0.1",
   # "sphinx-contributor-listing~=0.1",
