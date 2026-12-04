@@ -78,11 +78,12 @@ require re-downloading Snapcraft.
    snap refresh snapcraft --channel 7.x
    snap refresh snapcraft --channel 8.x
 
-Parallel installs
-^^^^^^^^^^^^^^^^^
+Parallel instances
+^^^^^^^^^^^^^^^^^^
 
 Multiple instances of Snapcraft can be installed with the experimental
-:external+snap:ref:`parallel installs <interfaces-parallel-installs>` feature in SnapD.
+:external+snap:ref:`parallel instances <interfaces-parallel-instances>` feature in
+SnapD.
 
 .. code-block:: bash
 
