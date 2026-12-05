@@ -1,3 +1,6 @@
+.. meta::
+    :description: Reference for Snapcraft build environment options, including destructive mode, LXD, Multipass, proxies, and GitHub Actions.
+
 .. _reference-build-environment-options:
 
 Build environment options
@@ -77,5 +80,7 @@ without needing to use sudo.
 While destructive mode can be used in CI to save time, using an OCI image or a LXD
 container is recommended. See `snapcraft rocks
 <https://github.com/canonical/snapcraft-rocks>`_ for OCI images that can be used with
-Docker to build snaps. For projects in GitHub, the `action-build
-<https://github.com/canonical/action-build>`_ workflow is a good option.
+Docker to build snaps. For projects in GitHub, the
+`canonical/craft-actions/snapcraft/pack
+<https://github.com/canonical/craft-actions/tree/main/snapcraft/pack>`_ action
+is a good option.
