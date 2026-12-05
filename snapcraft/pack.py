@@ -36,13 +36,9 @@ def _verify_snap(directory: Path) -> None:
             text=True,
         )
     except subprocess.CalledProcessError as err:
-        stderr = None
-        if err.stderr:
-            stderr = err.stderr.strip()
-            msg = f"Cannot pack snap: {stderr!s}"
-        else:
-            msg = "Cannot pack snap"
-        raise errors.SnapcraftError(msg, details=f"{err!s}") from err
+        raise errors.SnapcraftCommandError.from_called_process_error(
+            "Cannot pack snap", err
+        ) from err
 
 
 def _get_directory(output: str | None) -> Path:
@@ -144,11 +140,7 @@ def _retry_with_newer_snapd(func: Callable) -> Callable:
                         stderr=stream,
                     )
             except subprocess.CalledProcessError as err:
-                msg = str(err)
-                details = None
-                if err.stderr:
-                    details = err.stderr.strip()
-                raise errors.SnapcraftError(msg, details=details) from err
+                raise errors.SnapcraftCommandError(str(err), stderr=err.stderr) from err
 
             return func(directory, output_dir, compression)
 

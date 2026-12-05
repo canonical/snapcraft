@@ -529,9 +529,9 @@ def _run_in_provider(  # noqa PLR0915
                 # run snapcraft inside the instance
                 instance.execute_run(cmd, check=True, cwd=output_dir)
         except subprocess.CalledProcessError as err:
-            raise errors.SnapcraftError(
+            raise errors.SnapcraftCommandError.from_called_process_error(
                 f"Failed to execute {command_name} in instance.",
-                details=err.stderr.strip() if err.stderr else None,
+                err,
                 resolution=(
                     "Run the same command again with --debug to shell into "
                     "the environment if you wish to introspect this failure."
