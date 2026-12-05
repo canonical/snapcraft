@@ -19,8 +19,10 @@
 import os
 import subprocess
 from pathlib import Path
+from typing import Any
 
-from craft_cli import CraftError
+from craft_cli import CraftCommandError, CraftError
+from typing_extensions import Self
 
 from . import const
 
@@ -36,6 +38,33 @@ class ClassicFallback(BaseException):
 
 class SnapcraftError(CraftError):
     """Failure in a Snapcraft operation."""
+
+
+class SnapcraftCommandError(SnapcraftError, CraftCommandError):
+    """Failure of an external command run by Snapcraft.
+
+    The standard error of the failed command is kept so that craft-cli can
+    report it when the error is shown to the user.
+    """
+
+    @classmethod
+    def from_called_process_error(
+        cls,
+        message: str,
+        error: subprocess.CalledProcessError,
+        **kwargs: Any,
+    ) -> Self:
+        """Create an error from a failed subprocess call.
+
+        The details hold the failed command and its exit code, unless
+        other details are given.
+
+        :param message: The error message.
+        :param error: The exception raised by the subprocess call.
+        :param kwargs: Other arguments for the error, such as ``resolution``.
+        """
+        kwargs.setdefault("details", str(error))
+        return cls(message, stderr=error.stderr, **kwargs)
 
 
 class FeatureNotImplemented(SnapcraftError):
@@ -159,7 +188,7 @@ class SnapcraftAssertionWarning(SnapcraftAssertionError):
     """Error raised when there is a non-critical warning for the assertion."""
 
 
-class SnapPackError(SnapcraftError):
+class SnapPackError(SnapcraftCommandError):
     """Snapd packing error."""
 
     def _get_error_string_from_stderr(self, stderr: str | None) -> str | None:
@@ -177,6 +206,7 @@ class SnapPackError(SnapcraftError):
     def __init__(self, call_error: subprocess.CalledProcessError) -> None:
         super().__init__(
             message="Snapd failed to pack",
+            stderr=call_error.stderr,
             details=self._get_error_string_from_stderr(call_error.stderr),
         )
 
