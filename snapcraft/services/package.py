@@ -437,7 +437,8 @@ class Package(PackageService):
         if normalized_partition is None:
             if strtobool(os.getenv("SNAPCRAFT_BUILD_INFO", "n")):
                 project_file = self._services.get("project").resolve_project_file_path()
-                assets.append((project_file, prime_dir / "snap" / project_file.name))
+                # Copy the project file into the snap as snap/snapcraft.yaml.
+                assets.append((project_file, prime_dir / "snap" / "snapcraft.yaml"))
 
             gui_project_dir = assets_dir / "gui"
             gui_meta_dir = prime_dir / "meta" / "gui"

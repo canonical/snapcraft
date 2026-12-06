@@ -402,9 +402,11 @@ def _generate_manifest(
     )
     emit.progress("Generated snap manifest", permanent=True)
 
-    # Also copy the original snapcraft.yaml
+    # Copy the project file into the snap as snap/snapcraft.yaml.
     snap_project = yaml_utils.get_snap_project()
-    shutil.copy(snap_project.project_file, lifecycle.prime_dir / "snap")
+    destination = lifecycle.prime_dir / "snap" / "snapcraft.yaml"
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(snap_project.project_file, destination)
 
 
 def _clean_provider(project: models.Project, parsed_args: "argparse.Namespace") -> None:

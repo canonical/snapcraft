@@ -190,6 +190,57 @@ def test_snapcraft_yaml_load(new_dir, snapcraft_yaml, filename, mocker):
     ]
 
 
+def _generate_manifest(new_dir, mocker) -> Path:
+    prime = new_dir / "prime"
+    (prime / "snap").mkdir(parents=True)
+    lifecycle = Mock()
+    lifecycle.prime_dir = prime
+    lifecycle.get_primed_stage_packages.return_value = []
+    mocker.patch("snapcraft.parts.lifecycle.manifest.write")
+    project_model = Mock()
+    project_model.parts = {}
+    project_model.get_build_for.return_value = "amd64"
+    parts_lifecycle._generate_manifest(
+        project_model,
+        lifecycle=lifecycle,
+        start_time=datetime.now(),
+        parsed_args=argparse.Namespace(manifest_image_information=None),
+    )
+    return prime / "snap" / "snapcraft.yaml"
+
+
+@pytest.mark.parametrize("project", yaml_utils._SNAP_PROJECT_FILES)
+def test_generate_manifest_packs_variant_as_snapcraft_yaml(
+    project, new_dir, mocker, monkeypatch
+):
+    """A project variant is packed as snap/snapcraft.yaml."""
+    default = new_dir / project.project_file
+    default.parent.mkdir(parents=True, exist_ok=True)
+    default.write_text("name: default\n", encoding="utf-8")
+    variant = default.with_name("snapcraft-fips.yaml")
+    variant.write_text("name: fips\n", encoding="utf-8")
+    monkeypatch.setenv("CRAFT_PROJECT_FILE", variant.relative_to(new_dir).as_posix())
+
+    packed = _generate_manifest(new_dir, mocker)
+
+    assert packed.read_text(encoding="utf-8") == "name: fips\n"
+    assert not (packed.parent / "snapcraft-fips.yaml").exists()
+
+
+def test_generate_manifest_packs_hidden_default_as_snapcraft_yaml(
+    new_dir, mocker, monkeypatch
+):
+    """``.snapcraft.yaml`` is packed as snap/snapcraft.yaml."""
+    monkeypatch.delenv("CRAFT_PROJECT_FILE", raising=False)
+    hidden = new_dir / ".snapcraft.yaml"
+    hidden.write_text("name: hidden\n", encoding="utf-8")
+
+    packed = _generate_manifest(new_dir, mocker)
+
+    assert packed.read_text(encoding="utf-8") == "name: hidden\n"
+    assert not (packed.parent / ".snapcraft.yaml").exists()
+
+
 @pytest.mark.usefixtures("enable_partitions_feature")
 def test_lifecycle_run_with_components(
     new_dir, snapcraft_yaml, mocker, stub_component_data
@@ -2074,7 +2125,7 @@ def test_patch_elf_with_override_prime(snapcraft_yaml, mocker, new_dir, emitter)
 def test_lifecycle_write_metadata(
     build_for, snapcraft_yaml, project_vars, new_dir, mocker
 ):
-    """Metadata and manifest should be written during the lifecycle."""
+    """Metadata, the manifest, and snap/snapcraft.yaml are written."""
     yaml_data = {
         "base": "core22",
         "architectures": [{"build-on": "amd64", "build-for": build_for}],
@@ -2119,6 +2170,9 @@ def test_lifecycle_write_metadata(
             primed_stage_packages=[],
         )
     ]
+    source = new_dir / "snap" / "snapcraft.yaml"
+    packed = new_dir / "prime" / "snap" / "snapcraft.yaml"
+    assert packed.read_bytes() == source.read_bytes()
 
 
 @pytest.mark.usefixtures("enable_partitions_feature", "project_vars")
