@@ -576,4 +576,16 @@ class KDENeon6(GPUExtension):
                 sdk_part["build-snaps"] = sdk_build_snaps
 
         parts["kde-neon-6/sdk"] = sdk_part
+
+        if base == "core26":
+            parts["kde-neon-6/fix-python-paths"] = {
+                "after": list(self.yaml_data.get("parts", {}).keys()),
+                "plugin": "nil",
+                "override-prime": (
+                    "set -eux\n"
+                    'find "$CRAFT_PRIME" -type f -path "*/bin/*" -exec '
+                    'sed -E -i "1s|^#!/snap/(kde-qt6-core26-sdk|kf6-core26-sdk|kde-pyside6-core26-sdk)/current/usr/bin/python3|#!/usr/bin/env python3|" {} +\n'
+                ),
+            }
+
         return parts

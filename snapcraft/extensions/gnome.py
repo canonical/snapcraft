@@ -396,4 +396,17 @@ class GNOME(GPUExtension):
                 ),
             }
 
+            parts["gnome/fix-python-paths"] = {
+                "after": [
+                    *self.yaml_data.get("parts", {}).keys(),
+                    "gnome/cleanup",
+                ],
+                "plugin": "nil",
+                "override-prime": (
+                    "set -eux\n"
+                    'find "$CRAFT_PRIME" -type f -path "*/bin/*" -exec '
+                    'sed -i "1s|^#!/snap/gnome-core26-sdk/current/usr/bin/python3|#!/usr/bin/env python3|" {} +\n'
+                ),
+            }
+
         return parts
