@@ -35,6 +35,19 @@ snap in a part's ``build-snaps``.
 To enable experimental extensions, see :ref:`how-to-enable-experimental-extensions`.
 
 
+Select a project file
+~~~~~~~~~~~~~~~~~~~~~
+
+Snapcraft can load the default project file or a ``snapcraft-<name>.yaml`` project
+variant in the same directory. Set ``CRAFT_PROJECT_FILE`` to a path from the project
+root, or add a ``project-variant`` executable beside the default project file. The
+hook prints the path when the variable is unset. A managed build receives the
+variable from the host. A Launchpad build does not, so the hook selects the file
+during that build.
+
+See :ref:`how-to-select-a-project-file`.
+
+
 Minor features
 --------------
 

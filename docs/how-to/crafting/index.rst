@@ -14,6 +14,7 @@ The essential elements in a snap are the package information, base, and platform
 - :ref:`how-to-configure-package-information`
 - :ref:`how-to-specify-a-base`
 - :ref:`how-to-select-platforms`
+- :ref:`how-to-select-a-project-file`
 
 
 Software dependencies
@@ -72,6 +73,7 @@ cross-platform, you can build at scale on Launchpad.
     configure-package-information
     specify-a-base
     select-platforms
+    select-a-project-file
     manage-dependencies
     pack-a-pro-snap
     include-local-files-and-remote-resources
