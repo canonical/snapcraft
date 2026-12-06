@@ -127,8 +127,12 @@ class Project(ProjectService):
         if self.__project_file_path:
             return self.__project_file_path
 
+        if failure := getattr(self._services, "project_file_error", None):
+            raise failure
+
         self.__project_file_path = get_snap_project(
-            project_dir=self._project_dir
+            project_dir=self._project_dir,
+            run_hook=getattr(self._services, "run_project_variant_hook", True),
         ).project_file
         craft_cli.emit.debug(
             f"Project file found at {str(self.__project_file_path.resolve())!r}"

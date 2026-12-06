@@ -15,10 +15,12 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 """Unit tests for application classes."""
 
+import argparse
 import json
 import os
 import re
 import sys
+from pathlib import Path
 from textwrap import dedent
 from typing import cast
 
@@ -39,6 +41,7 @@ from craft_providers import bases
 
 from snapcraft import application, cli, const, errors, services
 from snapcraft.commands import PackCommand
+from snapcraft.commands.plugins import PluginsCommand
 from snapcraft.errors import ClassicFallback
 from snapcraft.models.project import Architecture
 
@@ -541,6 +544,57 @@ def test_invalid_project_file_selection_is_deferred(snapcraft_yaml, monkeypatch)
     assert app._use_craftapp_lib is False
 
 
+def test_unreadable_project_file_selection_is_deferred(snapcraft_yaml, monkeypatch):
+    """An unreadable selected project file is deferred, not a traceback."""
+    snapcraft_yaml(base="core24")
+    snapcraft_yaml(filename="snap/snapcraft-fips.yaml", base="core24")
+    monkeypatch.setenv("CRAFT_PROJECT_FILE", "snap/snapcraft-fips.yaml")
+    real_open = Path.open
+
+    def fail_variant(self: Path, *args, **kwargs):
+        if self.name == "snapcraft-fips.yaml":
+            raise PermissionError(13, "Permission denied", str(self))
+        return real_open(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", fail_variant)
+
+    app = application.create_app()
+
+    assert app._use_craftapp_lib is False
+    failure = app.services.project_file_error
+    assert isinstance(failure, errors.SnapcraftError)
+    assert "snap/snapcraft-fips.yaml" in str(failure)
+    assert "Permission denied" in str(failure)
+
+
+@pytest.mark.parametrize(
+    ("argv", "reraises"),
+    [
+        (["snapcraft", "pack", "prime"], True),
+        (["snapcraft", "version"], False),
+    ],
+)
+def test_pre_run_reraises_hook_failure_only_when_hook_runs(
+    argv, reraises, snapcraft_yaml, monkeypatch, mocker
+):
+    """A rejected hook fails directory pack and is ignored by version."""
+    monkeypatch.setattr(sys, "argv", argv)
+    snapcraft_yaml(base="core24")
+    app = application.create_app()
+    app._configure_early_services()
+    app.services.project_file_error = errors.SnapcraftError(
+        "The project-variant hook failed with exit code 1."
+    )
+    dispatcher = mocker.Mock()
+    dispatcher.parsed_args.return_value = argparse.Namespace()
+
+    if reraises:
+        with pytest.raises(errors.SnapcraftError, match="exit code 1"):
+            app._pre_run(dispatcher)
+    else:
+        app._pre_run(dispatcher)
+
+
 def test_get_project_raw_defers_project_file_selection_error(snapcraft_yaml, mocker):
     """A project-file selection error is left for the project service."""
     snapcraft_yaml(base="core24")
@@ -696,3 +750,337 @@ def test_get_argv_command_with_options(args, expected_command, monkeypatch):
     command = app._get_argv_command()
 
     assert command == expected_command
+
+
+@pytest.fixture
+def restore_project_file_env():
+    """Restore CRAFT_PROJECT_FILE after a hook assigns it."""
+    previous = os.environ.get("CRAFT_PROJECT_FILE")
+    yield
+    if previous is None:
+        os.environ.pop("CRAFT_PROJECT_FILE", None)
+    else:
+        os.environ["CRAFT_PROJECT_FILE"] = previous
+
+
+def _write_project_variant_hook(project_dir, script: str) -> None:
+    hook = project_dir / "snap" / "project-variant"
+    hook.write_text(f"#!/bin/sh\n{script}", encoding="utf-8")
+    hook.chmod(0o755)
+
+
+def _load_project_after_startup(app) -> None:
+    """Load the project the way ``run`` does, before the command itself."""
+    app._configure_early_services()
+    app._enable_craft_parts_features()
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["snapcraft", "version"],
+        ["snapcraft", "--help"],
+        ["snapcraft", "help"],
+        ["snapcraft", "help", "pack"],
+        ["snapcraft", "--verbose", "help"],
+        ["snapcraft", "login"],
+        ["snapcraft", "typo"],
+        ["snapcraft", "typo", "pull"],
+    ],
+)
+def test_discovery_does_not_run_project_variant_hook(
+    argv, snapcraft_yaml, new_dir, monkeypatch, restore_project_file_env
+):
+    """Version, help, unknown commands, and commands that do not load a project skip the hook."""
+    monkeypatch.setattr(sys, "argv", argv)
+    snapcraft_yaml(base="core24")
+    _write_project_variant_hook(new_dir, "touch hook-ran\nexit 1\n")
+
+    app = application.create_app()
+    _load_project_after_startup(app)
+
+    assert not (new_dir / "hook-ran").exists()
+    assert app._use_craftapp_lib is True
+    assert "CRAFT_PROJECT_FILE" not in os.environ
+
+
+def test_get_app_info_does_not_run_project_variant_hook(
+    snapcraft_yaml, new_dir, monkeypatch, restore_project_file_env
+):
+    """Shell completion constructs the app without running the hook."""
+    monkeypatch.setattr(sys, "argv", ["snapcraft", "pull"])
+    snapcraft_yaml(base="core22")
+    _write_project_variant_hook(
+        new_dir, "touch hook-ran\nprintf '%s\\n' snap/snapcraft-fips.yaml\n"
+    )
+
+    application.get_app_info()
+
+    assert not (new_dir / "hook-ran").exists()
+    assert "CRAFT_PROJECT_FILE" not in os.environ
+
+
+def test_default_command_runs_project_variant_hook(
+    snapcraft_yaml, new_dir, monkeypatch, restore_project_file_env
+):
+    """The default command is pack, so startup runs the hook."""
+    monkeypatch.setattr(sys, "argv", ["snapcraft"])
+    snapcraft_yaml(base="core22")
+    snapcraft_yaml(filename="snap/snapcraft-fips.yaml", base="core24")
+    _write_project_variant_hook(new_dir, "printf '%s\\n' snap/snapcraft-fips.yaml\n")
+
+    app = application.create_app()
+
+    assert app._use_craftapp_lib is True
+    assert os.environ["CRAFT_PROJECT_FILE"] == "snap/snapcraft-fips.yaml"
+
+
+def test_pull_uses_variant_base_before_codebase_choice(
+    snapcraft_yaml, new_dir, monkeypatch, restore_project_file_env
+):
+    """A command that loads the project selects the file before the codebase."""
+    monkeypatch.setattr(sys, "argv", ["snapcraft", "pull"])
+    snapcraft_yaml(base="core22")
+    snapcraft_yaml(filename="snap/snapcraft-fips.yaml", base="core24")
+    _write_project_variant_hook(new_dir, "printf '%s\\n' snap/snapcraft-fips.yaml\n")
+
+    app = application.create_app()
+
+    assert app._use_craftapp_lib is True
+    assert os.environ["CRAFT_PROJECT_FILE"] == "snap/snapcraft-fips.yaml"
+
+
+def test_plugins_runs_project_variant_hook(
+    snapcraft_yaml, new_dir, monkeypatch, restore_project_file_env
+):
+    """plugins reads the project file, so the hook runs during startup."""
+    monkeypatch.setattr(sys, "argv", ["snapcraft", "plugins"])
+    snapcraft_yaml(base="core22")
+    snapcraft_yaml(filename="snap/snapcraft-fips.yaml", base="core24")
+    _write_project_variant_hook(new_dir, "printf '%s\\n' snap/snapcraft-fips.yaml\n")
+
+    app = application.create_app()
+
+    assert app._use_craftapp_lib is True
+
+
+def test_rejected_hook_is_not_run_again(
+    snapcraft_yaml, new_dir, monkeypatch, restore_project_file_env
+):
+    """A hook rejected at startup is not executed again when the project loads."""
+    monkeypatch.setattr(sys, "argv", ["snapcraft", "pull"])
+    snapcraft_yaml(base="core24")
+    snapcraft_yaml(filename="snap/snapcraft-fips.yaml", base="core24")
+    _write_project_variant_hook(
+        new_dir,
+        "printf '%s\\n' x >> hook-runs\n"
+        "printf '%s\\n' '# changed' >> snap/snapcraft-fips.yaml\n"
+        "printf '%s\\n' snap/snapcraft-fips.yaml\n",
+    )
+
+    app = application.create_app()
+    app._configure_early_services()
+
+    with pytest.raises(errors.SnapcraftError, match="changed"):
+        app.services.get("project").get_raw()
+    with pytest.raises(errors.SnapcraftError, match="changed"):
+        app.services.get("project").get_raw()
+
+    assert (new_dir / "hook-runs").read_text() == "x\n"
+
+
+def test_unreadable_variant_is_deferred(
+    snapcraft_yaml, new_dir, monkeypatch, restore_project_file_env
+):
+    """An unreadable variant does not traceback at startup."""
+    monkeypatch.setattr(sys, "argv", ["snapcraft", "pull"])
+    snapcraft_yaml(base="core24")
+    snapcraft_yaml(filename="snap/snapcraft-fips.yaml", base="core24")
+    _write_project_variant_hook(new_dir, "printf '%s\\n' snap/snapcraft.yaml\n")
+    real_read_bytes = Path.read_bytes
+
+    def fail_variant(self: Path) -> bytes:
+        if self.name == "snapcraft-fips.yaml":
+            raise PermissionError(13, "Permission denied")
+        return real_read_bytes(self)
+
+    monkeypatch.setattr(Path, "read_bytes", fail_variant)
+
+    app = application.create_app()
+    app._configure_early_services()
+
+    with pytest.raises(errors.SnapcraftError, match="snapcraft-fips.yaml") as raised:
+        app.services.get("project").get_raw()
+
+    assert "Permission denied" in str(raised.value)
+
+
+def test_plugins_does_not_rerun_rejected_hook(
+    snapcraft_yaml, new_dir, monkeypatch, restore_project_file_env
+):
+    """plugins raises the startup error instead of running the hook again."""
+    monkeypatch.setattr(sys, "argv", ["snapcraft", "plugins"])
+    snapcraft_yaml(base="core24")
+    snapcraft_yaml(filename="snap/snapcraft-fips.yaml", base="core24")
+    _write_project_variant_hook(
+        new_dir,
+        "printf '%s\\n' x >> hook-runs\n"
+        "printf '%s\\n' '# changed' >> snap/snapcraft-fips.yaml\n"
+        "printf '%s\\n' snap/snapcraft-fips.yaml\n",
+    )
+
+    app = application.create_app()
+    command = PluginsCommand({"app": app.app, "services": app.services})
+
+    with pytest.raises(errors.SnapcraftError, match="changed"):
+        command.run(argparse.Namespace(base=None))
+
+    assert (new_dir / "hook-runs").read_text() == "x\n"
+
+
+def test_pack_directory_after_end_of_options_runs_hook(
+    snapcraft_yaml, new_dir, monkeypatch, restore_project_file_env
+):
+    """A directory named like an option still runs the hook."""
+    monkeypatch.setattr(sys, "argv", ["snapcraft", "pack", "--", "-prime"])
+    snapcraft_yaml(base="core22")
+    snapcraft_yaml(filename="snap/snapcraft-fips.yaml", base="core24")
+    _write_project_variant_hook(new_dir, "printf '%s\\n' snap/snapcraft-fips.yaml\n")
+
+    app = application.create_app()
+
+    assert app._use_craftapp_lib is True
+    assert os.environ["CRAFT_PROJECT_FILE"] == "snap/snapcraft-fips.yaml"
+
+
+@pytest.mark.parametrize("output_option", ["--output", "--out"])
+def test_pack_output_option_runs_project_variant_hook(
+    output_option, snapcraft_yaml, new_dir, monkeypatch, restore_project_file_env
+):
+    """An output option, including an unambiguous prefix, still runs the hook."""
+    monkeypatch.setattr(sys, "argv", ["snapcraft", "pack", output_option, "out.snap"])
+    snapcraft_yaml(base="core22")
+    snapcraft_yaml(filename="snap/snapcraft-fips.yaml", base="core24")
+    _write_project_variant_hook(new_dir, "printf '%s\\n' snap/snapcraft-fips.yaml\n")
+
+    app = application.create_app()
+
+    assert app._use_craftapp_lib is True
+    assert os.environ["CRAFT_PROJECT_FILE"] == "snap/snapcraft-fips.yaml"
+
+
+def test_implied_pack_directory_runs_hook(
+    snapcraft_yaml, new_dir, monkeypatch, restore_project_file_env
+):
+    """A directory passed without the pack command still runs the hook."""
+    monkeypatch.setattr(sys, "argv", ["snapcraft", "-o", "out.snap", "./prime"])
+    snapcraft_yaml(base="core22")
+    snapcraft_yaml(filename="snap/snapcraft-fips.yaml", base="core24")
+    _write_project_variant_hook(new_dir, "printf '%s\\n' snap/snapcraft-fips.yaml\n")
+
+    app = application.create_app()
+
+    assert app._use_craftapp_lib is True
+    assert os.environ["CRAFT_PROJECT_FILE"] == "snap/snapcraft-fips.yaml"
+
+
+def test_output_named_version_runs_project_variant_hook(
+    snapcraft_yaml, new_dir, monkeypatch, restore_project_file_env
+):
+    """An output file named version is not the version command."""
+    monkeypatch.setattr(sys, "argv", ["snapcraft", "-o", "version"])
+    snapcraft_yaml(base="core22")
+    snapcraft_yaml(filename="snap/snapcraft-fips.yaml", base="core24")
+    _write_project_variant_hook(new_dir, "printf '%s\\n' snap/snapcraft-fips.yaml\n")
+
+    app = application.create_app()
+
+    assert app._use_craftapp_lib is True
+    assert os.environ["CRAFT_PROJECT_FILE"] == "snap/snapcraft-fips.yaml"
+
+
+def test_output_named_version_falls_back_for_core22(snapcraft_yaml, monkeypatch):
+    """A core22 implied pack falls back when the output name is a command."""
+    snapcraft_yaml(base="core22")
+    monkeypatch.setattr(sys, "argv", ["snapcraft", "-o", "version"])
+    app = application.create_app()
+
+    with pytest.raises(ClassicFallback):
+        app.run()
+
+
+def test_implied_pack_output_runs_project_variant_hook(
+    snapcraft_yaml, new_dir, monkeypatch, restore_project_file_env
+):
+    """An output option without a directory still runs the hook."""
+    monkeypatch.setattr(sys, "argv", ["snapcraft", "-o", "out.snap"])
+    snapcraft_yaml(base="core22")
+    snapcraft_yaml(filename="snap/snapcraft-fips.yaml", base="core24")
+    _write_project_variant_hook(new_dir, "printf '%s\\n' snap/snapcraft-fips.yaml\n")
+
+    app = application.create_app()
+
+    assert app._use_craftapp_lib is True
+    assert os.environ["CRAFT_PROJECT_FILE"] == "snap/snapcraft-fips.yaml"
+
+
+def test_pack_directory_runs_project_variant_hook(
+    snapcraft_yaml, new_dir, monkeypatch, restore_project_file_env
+):
+    """pack with a directory still runs the hook."""
+    monkeypatch.setattr(sys, "argv", ["snapcraft", "pack", "prime"])
+    snapcraft_yaml(base="core22")
+    snapcraft_yaml(filename="snap/snapcraft-fips.yaml", base="core24")
+    _write_project_variant_hook(new_dir, "printf '%s\\n' snap/snapcraft-fips.yaml\n")
+
+    app = application.create_app()
+
+    assert app._use_craftapp_lib is True
+    assert os.environ["CRAFT_PROJECT_FILE"] == "snap/snapcraft-fips.yaml"
+
+
+def test_pack_directory_named_help_runs_project_variant_hook(
+    snapcraft_yaml, new_dir, monkeypatch, restore_project_file_env
+):
+    """A directory named help is not the help command."""
+    monkeypatch.setattr(sys, "argv", ["snapcraft", "pack", "help"])
+    snapcraft_yaml(base="core22")
+    snapcraft_yaml(filename="snap/snapcraft-fips.yaml", base="core24")
+    _write_project_variant_hook(new_dir, "printf '%s\\n' snap/snapcraft-fips.yaml\n")
+
+    app = application.create_app()
+
+    assert app._use_craftapp_lib is True
+    assert os.environ["CRAFT_PROJECT_FILE"] == "snap/snapcraft-fips.yaml"
+
+
+def test_output_named_help_runs_project_variant_hook(
+    snapcraft_yaml, new_dir, monkeypatch, restore_project_file_env
+):
+    """An output file named help is not the help command."""
+    monkeypatch.setattr(sys, "argv", ["snapcraft", "-o", "help"])
+    snapcraft_yaml(base="core22")
+    snapcraft_yaml(filename="snap/snapcraft-fips.yaml", base="core24")
+    _write_project_variant_hook(new_dir, "printf '%s\\n' snap/snapcraft-fips.yaml\n")
+
+    app = application.create_app()
+
+    assert app._use_craftapp_lib is True
+    assert os.environ["CRAFT_PROJECT_FILE"] == "snap/snapcraft-fips.yaml"
+
+
+def test_set_project_file_selects_variant_when_hook_is_not_run(
+    snapcraft_yaml, new_dir, monkeypatch, restore_project_file_env
+):
+    """A set CRAFT_PROJECT_FILE selects the file even when the hook is skipped."""
+    monkeypatch.setattr(sys, "argv", ["snapcraft", "version"])
+    monkeypatch.setenv("CRAFT_PROJECT_FILE", "snap/snapcraft-fips.yaml")
+    snapcraft_yaml(base="core22")
+    snapcraft_yaml(filename="snap/snapcraft-fips.yaml", base="core24")
+    _write_project_variant_hook(new_dir, "touch hook-ran\nexit 1\n")
+
+    app = application.create_app()
+    _load_project_after_startup(app)
+
+    assert not (new_dir / "hook-ran").exists()
+    assert app._use_craftapp_lib is True

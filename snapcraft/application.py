@@ -60,6 +60,81 @@ MAPPED_ENV_VARS = {
 }
 
 
+def _registered_command(name: str) -> type | None:
+    """Return the craft-application command class named ``name``."""
+    groups = (
+        cli.CORE24_LIFECYCLE_COMMAND_GROUP,
+        *cli.COMMAND_GROUPS,
+        get_other_command_group(),
+    )
+    for group in groups:
+        for command in group.commands:
+            if command.name == name:
+                return command
+    return None
+
+
+# Global options craft-cli removes before it chooses a command. Names match
+# exactly, as in that parser. ``--verbosity`` takes a value.
+_GLOBAL_FLAGS = frozenset(
+    {
+        "-h",
+        "--help",
+        "-v",
+        "--verbose",
+        "-q",
+        "--quiet",
+        "-V",
+        "--version",
+        "-t",
+        "--trace",
+    }
+)
+
+
+def _args_after_global_options(argv: list[str]) -> list[str]:
+    """Return ``argv`` without the global options craft-cli removes first."""
+    remaining: list[str] = []
+    arguments = iter(argv[1:])
+    for argument in arguments:
+        if argument in _GLOBAL_FLAGS or argument.startswith("--verbosity="):
+            continue
+        if argument == "--verbosity":
+            next(arguments, None)
+            continue
+        remaining.append(argument)
+    return remaining
+
+
+def _is_help_command(argv: list[str]) -> bool:
+    """Return true when craft-cli will show help for the word ``help``."""
+    remaining = _args_after_global_options(argv)
+    return bool(remaining) and remaining[0] == "help"
+
+
+def _is_implied_pack(argv: list[str]) -> bool:
+    """Return true when craft-cli will insert ``pack`` for ``argv``.
+
+    The value of a leading option is not a command. ``snapcraft -o version``
+    packs to a file named ``version``.
+    """
+    remaining = _args_after_global_options(argv)
+    return not remaining or remaining[0].startswith("-")
+
+
+def _command_runs_project_variant_hook(argv_command: str) -> bool:
+    """Return true when ``argv_command`` should run project-variant.
+
+    ``plugins`` reads the project even though ``always_load_project`` is false.
+    """
+    command = _registered_command(argv_command)
+    if command is None:
+        return False
+    if issubclass(command, commands.PluginsCommand):
+        return True
+    return bool(getattr(command, "always_load_project", False))
+
+
 def _get_esm_error_for_base(base: str) -> None:
     """Raise an error appropriate for the base under ESM."""
     match base:
@@ -91,7 +166,13 @@ class Snapcraft(Application):
     _use_craftapp_lib: bool
     """True if the project should use the core24/craft-application codepath."""
 
-    def __init__(self, *args, **kwargs) -> None:
+    def __init__(
+        self,
+        *args,
+        run_project_variant_hook: bool | None = None,
+        **kwargs,
+    ) -> None:
+        self._run_project_variant_hook = run_project_variant_hook
         super().__init__(*args, **kwargs)
 
         # Locate the project file. It's used in early execution to determine
@@ -106,16 +187,37 @@ class Snapcraft(Application):
 
     def _should_use_craftapp_lib(self) -> bool:
         """Return true if the project is known to use Craft Application to build."""
+        run_hook = self._should_run_project_variant_hook()
+        # Later project loads, including craft-parts setup, use the same choice.
+        if isinstance(self.services, services.SnapcraftServiceFactory):
+            self.services.run_project_variant_hook = run_hook
         try:
-            snapcraft_yaml_path = get_snap_project(self.project_dir).project_file
-            with snapcraft_yaml_path.open() as file:
-                _snapcraft_yaml_data = util.safe_yaml_load(file)
+            snapcraft_yaml_path = get_snap_project(
+                self.project_dir, run_hook=run_hook
+            ).project_file
+            try:
+                with snapcraft_yaml_path.open() as file:
+                    _snapcraft_yaml_data = util.safe_yaml_load(file)
+            except OSError as err:
+                # An existing but unreadable file is a selection failure.
+                # PermissionError is not a ProjectFileError, so wrap it.
+                detail = err.strerror or str(err)
+                raise errors.SnapcraftError(
+                    "Could not read project file "
+                    f"{snapcraft_yaml_path.as_posix()!r}: {detail}."
+                ) from err
         # defer to the project service to raise errors
         except (
             craft_application.errors.ProjectFileError,
             craft_application.errors.YamlError,
             errors.SnapcraftError,
-        ):
+        ) as err:
+            # Keep a selection failure for the project load. Running the hook
+            # again would accept a variant the first run had already rewritten.
+            if isinstance(err, errors.SnapcraftError) and isinstance(
+                self.services, services.SnapcraftServiceFactory
+            ):
+                self.services.project_file_error = err
             return False
 
         # When snapcraft.yaml exists but is empty
@@ -160,7 +262,17 @@ class Snapcraft(Application):
         :raises SnapcraftError: If the wrong codebase is chosen for the project.
         :raises SnapcraftError: If the project uses a base that is not supported by the
           current version of Snapcraft.
+        :raises SnapcraftError: If project-variant failed for a command that runs it.
         """
+        # Directory pack does not load the project, so a hook rejected at
+        # startup would otherwise be swallowed here and packing would succeed.
+        if (
+            self._should_run_project_variant_hook()
+            and isinstance(self.services, services.SnapcraftServiceFactory)
+            and (failure := self.services.project_file_error)
+        ):
+            raise failure
+
         if project := self._get_project_raw():
             # if the project metadata is incomplete, assume core24 so craft application
             # can present user-friendly errors when unmarshalling the model
@@ -230,6 +342,29 @@ class Snapcraft(Application):
         if project and project.get("components"):
             craft_parts.Features(enable_partitions=True)
 
+    def _should_run_project_variant_hook(self) -> bool:
+        """Return true unless this invocation is version, help, or completion.
+
+        Completion passes an explicit false. An unrecognized command does not
+        run the hook; dispatch rejects it. Only the first command token counts,
+        so ``snapcraft typo pull`` does not run the hook. A directory passed
+        to ``pack`` still runs the hook, so a later ``clean`` selects the same
+        file.
+        """
+        if self._run_project_variant_hook is not None:
+            return self._run_project_variant_hook
+        if {"--version", "-V", "--help", "-h"}.intersection(sys.argv):
+            return False
+        if _is_help_command(sys.argv):
+            return False
+        if _is_implied_pack(sys.argv):
+            return True
+
+        # Bare and implied pack already returned. The first remaining token is
+        # the command dispatch will accept or reject.
+        command = _args_after_global_options(sys.argv)[0]
+        return _command_runs_project_variant_hook(command)
+
     @staticmethod
     def _get_argv_command() -> str | None:
         """Return the first command name used as an argument."""
@@ -258,7 +393,10 @@ class Snapcraft(Application):
         if {"--version", "-V"}.intersection(sys.argv):
             return
 
-        argv_command = self._get_argv_command()
+        # A leading option inserts pack. Its value is not the command.
+        argv_command = (
+            "pack" if _is_implied_pack(sys.argv) else self._get_argv_command()
+        )
         project = self._get_project_raw()
 
         # don't fallback for commands that don't need a project
@@ -317,7 +455,7 @@ class Snapcraft(Application):
             return None
 
 
-def create_app() -> Snapcraft:
+def create_app(*, run_project_variant_hook: bool | None = None) -> Snapcraft:
     """Create a Snapcraft application with the proper commands."""
     services.register_snapcraft_services()
     snapcraft_services = services.SnapcraftServiceFactory(app=APP_METADATA)
@@ -325,6 +463,7 @@ def create_app() -> Snapcraft:
     app = Snapcraft(
         app=APP_METADATA,
         services=snapcraft_services,
+        run_project_variant_hook=run_project_variant_hook,
     )
 
     for group in [cli.CORE24_LIFECYCLE_COMMAND_GROUP, *cli.COMMAND_GROUPS]:
@@ -335,7 +474,7 @@ def create_app() -> Snapcraft:
 
 def get_app_info() -> tuple[craft_cli.Dispatcher, dict[str, Any]]:
     """Retrieve application info. Used by craft-cli's completion module."""
-    app = create_app()
+    app = create_app(run_project_variant_hook=False)
     dispatcher = app._create_dispatcher()
 
     return dispatcher, app.app_config
