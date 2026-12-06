@@ -114,6 +114,7 @@ class Snapcraft(Application):
         except (
             craft_application.errors.ProjectFileError,
             craft_application.errors.YamlError,
+            errors.SnapcraftError,
         ):
             return False
 
@@ -312,7 +313,7 @@ class Snapcraft(Application):
         """Get raw project data from the project service."""
         try:
             return self.services.get("project").get_raw()
-        except craft_application.errors.ProjectFileError:
+        except (craft_application.errors.ProjectFileError, errors.SnapcraftError):
             return None
 
 

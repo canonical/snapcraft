@@ -17,10 +17,11 @@
 """YAML utilities for Snapcraft."""
 
 import os
+import re
 from collections.abc import Hashable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, TextIO, cast
+from typing import Any, NoReturn, TextIO, cast
 
 import craft_application.errors
 import craft_cli
@@ -45,6 +46,9 @@ class _SnapProject:
     project_file: Path
     assets_dir: Path = Path("snap")
 
+
+_PROJECT_FILE_ENV = "CRAFT_PROJECT_FILE"
+_PROJECT_FILE_VARIANT = re.compile(r"^snapcraft-.+\.yaml$")
 
 _SNAP_PROJECT_FILES = [
     _SnapProject(project_file=Path("snapcraft.yaml")),
@@ -234,6 +238,9 @@ def get_snap_project(project_dir: Path | None = None) -> _SnapProject:
     :raises ProjectDirectoryMissingError: if the project directory does not exist.
     :raises ProjectDirectoryTypeError: if the project directory is not a directory.
     :raises ProjectFileMissingError: if the project file is not found.
+    :raises SnapcraftError: if CRAFT_PROJECT_FILE is not the default project
+        file or a snapcraft-<name>.yaml project variant in the same directory,
+        or that file does not exist.
     """
     if project_dir:
         if not project_dir.exists():
@@ -255,7 +262,7 @@ def get_snap_project(project_dir: Path | None = None) -> _SnapProject:
                 resolution="Rename or remove the file named 'snap'.",
             )
 
-        return snap_project
+        return _with_project_file_override(project_dir, snap_project)
 
     raise craft_application.errors.ProjectFileMissingError(
         f"Project file 'snapcraft.yaml' not found in '{project_dir}'.",
@@ -263,6 +270,83 @@ def get_snap_project(project_dir: Path | None = None) -> _SnapProject:
         resolution="Ensure the project file exists.",
         retcode=os.EX_NOINPUT,
     )
+
+
+def _with_project_file_override(
+    project_dir: Path, snap_project: _SnapProject
+) -> _SnapProject:
+    """Return ``snap_project`` or the file selected by ``CRAFT_PROJECT_FILE``.
+
+    The variable is ignored when unset or blank. A set value is a path
+    relative to the project directory. It must be the default project file,
+    or a ``snapcraft-<name>.yaml`` project variant in the same directory.
+    The default project file's ``assets_dir`` is preserved.
+    """
+    selected = os.getenv(_PROJECT_FILE_ENV)
+    if selected is None or not selected.strip():
+        return snap_project
+
+    selected = selected.strip()
+    variant = Path(selected)
+    default = snap_project.project_file
+    default_dir = project_dir / default.parent
+    candidate = project_dir / variant
+
+    if (
+        variant.is_absolute()
+        or ".." in variant.parts
+        or not _is_allowed_project_filename(candidate.name, default.name)
+        or not _is_in_directory(candidate.parent, default_dir)
+    ):
+        _reject_project_file_value(selected, default)
+
+    try:
+        resolved = candidate.resolve(strict=True)
+    except FileNotFoundError:
+        raise errors.SnapcraftError(
+            f"{_PROJECT_FILE_ENV} {selected!r} does not exist.",
+            resolution=(f"Create that file, or unset {_PROJECT_FILE_ENV}."),
+        ) from None
+    except OSError:
+        _reject_project_file_value(selected, default)
+
+    if resolved.parent != default_dir.resolve() or not resolved.is_file():
+        _reject_project_file_value(selected, default)
+
+    return _SnapProject(
+        project_file=Path(os.path.relpath(candidate, project_dir)),
+        assets_dir=snap_project.assets_dir,
+    )
+
+
+def _reject_project_file_value(selected: str, default: Path) -> NoReturn:
+    """Raise because ``selected`` is not an allowed project file."""
+    raise errors.SnapcraftError(
+        f"{_PROJECT_FILE_ENV} {selected!r} must be the default project "
+        f"file {default.as_posix()!r} or a snapcraft-<name>.yaml "
+        "project variant in the same directory.",
+        resolution=(
+            f"Unset {_PROJECT_FILE_ENV} or set it to a path from the "
+            "project directory: the default project file or a "
+            "snapcraft-<name>.yaml project variant beside it."
+        ),
+    )
+
+
+def _is_allowed_project_filename(candidate_name: str, default_name: str) -> bool:
+    """Whether ``candidate_name`` is the default project file or a variant file."""
+    return (
+        candidate_name == default_name
+        or _PROJECT_FILE_VARIANT.fullmatch(candidate_name) is not None
+    )
+
+
+def _is_in_directory(path: Path, directory: Path) -> bool:
+    """Whether ``path`` resolves to ``directory``."""
+    try:
+        return path.resolve(strict=True) == directory.resolve(strict=True)
+    except OSError:
+        return False
 
 
 def extract_parse_info(yaml_data: dict[str, Any]) -> dict[str, list[str]]:

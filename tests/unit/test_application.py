@@ -37,7 +37,7 @@ from craft_parts.packages import snaps
 from craft_platforms import DebianArchitecture
 from craft_providers import bases
 
-from snapcraft import application, cli, const, services
+from snapcraft import application, cli, const, errors, services
 from snapcraft.commands import PackCommand
 from snapcraft.errors import ClassicFallback
 from snapcraft.models.project import Architecture
@@ -529,6 +529,27 @@ def test_use_craftapp_lib(snapcraft_yaml, base, build_base, use_craftapp_lib):
     app = application.create_app()
 
     assert app._use_craftapp_lib == use_craftapp_lib
+
+
+def test_invalid_project_file_selection_is_deferred(snapcraft_yaml, monkeypatch):
+    """A bad project-file selection does not fail application startup."""
+    snapcraft_yaml(base="core24")
+    monkeypatch.setenv("CRAFT_PROJECT_FILE", "snap/snapcraft-missing.yaml")
+
+    app = application.create_app()
+
+    assert app._use_craftapp_lib is False
+
+
+def test_get_project_raw_defers_project_file_selection_error(snapcraft_yaml, mocker):
+    """A project-file selection error is left for the project service."""
+    snapcraft_yaml(base="core24")
+    app = application.create_app()
+    project_service = mocker.Mock()
+    project_service.get_raw.side_effect = errors.SnapcraftError("bad project file")
+    mocker.patch.object(app.services, "get", return_value=project_service)
+
+    assert app._get_project_raw() is None
 
 
 @pytest.mark.parametrize(
