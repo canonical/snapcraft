@@ -24,10 +24,10 @@ dependencies = [
   "craft-archives>=2.2.2",
   "craft-cli>=3.5.0",
   "craft-grammar>=2.3.0",
-  "craft-parts>=2.38.1",
+  "craft-parts>=2.38.3",
   "craft-platforms>=0.11.0",
-  "craft-providers>=3.8.2",
-  "craft-store>=3.3.0",
+  "craft-providers>=3.8.3",
+  "craft-store>=3.5.0",
   "jsonschema==2.6.0",
   "lazr.restfulclient",
   "lxml",
@@ -361,6 +361,7 @@ constraint-dependencies = [
   # protobuf 6.33.x segfaults on s390x
   # this issue might be the cause: https://github.com/protocolbuffers/protobuf/issues/24103
   "protobuf==6.32.*",
+  "semver>=3.1.3",
   "starlette>=1.0.1",
 ]
 
