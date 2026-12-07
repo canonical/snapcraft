@@ -3,6 +3,8 @@ project: snapcraft
 kill-timeout: 90m
 
 environment:
+  LXD_CHANNEL: $(HOST:printf %s "${LXD_CHANNEL:-6/stable}")
+
   # Tell snapcraft to use the current host to build
   SNAPCRAFT_BUILD_ENVIRONMENT: "host"
 
@@ -178,6 +180,9 @@ prepare: |
     tools_setup_snapd_proxy
   fi
 
+  #shellcheck source=tests/spread/tools/retry.sh
+  . "$TOOLS_DIR/retry.sh"
+
   tests.pkgs install snapd
 
   snap wait system seed.loaded
@@ -186,9 +191,13 @@ prepare: |
   [ ! -d /snap ] && ln -s /var/lib/snapd/snap /snap
 
   tests.pkgs remove lxd
-  snap install lxd --channel=5.21/stable
-  snap install yq
-  snap install review-tools
+
+  if snap list lxd >/dev/null; then
+    retry snap refresh --channel="$LXD_CHANNEL" lxd
+  else
+    retry snap install --channel="$LXD_CHANNEL" lxd
+  fi
+  retry snap install yq review-tools
 
   # Hold snap refreshes for 24h.
   snap set system refresh.hold="$(date --date=tomorrow +%Y-%m-%dT%H:%M:%S%:z)"
@@ -390,13 +399,16 @@ suites:
       SNAPCRAFT_BUILD_ENVIRONMENT: ""
       UBUNTU_PRO_TOKEN: '$(HOST: echo "$UBUNTU_PRO_TOKEN")'
     prepare: |
+      #shellcheck source=tests/spread/tools/retry.sh
+      . "$TOOLS_DIR/retry.sh"
+
       if [ -n "${HTTP_PROXY:-}" ]; then
         sudo pro config set http_proxy="${HTTP_PROXY}"
         sudo pro config set https_proxy="${HTTPS_PROXY:-$HTTP_PROXY}"
       fi
 
-      sudo pro attach --no-auto-enable $UBUNTU_PRO_TOKEN
-      sudo pro enable --assume-yes esm-apps
+      retry sudo pro attach --no-auto-enable $UBUNTU_PRO_TOKEN
+      retry sudo pro enable --assume-yes esm-apps
       sudo pro config set lxd_guest_attach=available
       sudo snap restart lxd
     restore: |
