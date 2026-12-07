@@ -191,12 +191,13 @@ prepare: |
   [ ! -d /snap ] && ln -s /var/lib/snapd/snap /snap
 
   tests.pkgs remove lxd
+
   if snap list lxd >/dev/null; then
     retry snap refresh --channel="$LXD_CHANNEL" lxd
   else
     retry snap install --channel="$LXD_CHANNEL" lxd
   fi
-  retry snap install yq
+  retry snap install yq review-tools
 
   # Hold snap refreshes for 24h.
   snap set system refresh.hold="$(date --date=tomorrow +%Y-%m-%dT%H:%M:%S%:z)"
