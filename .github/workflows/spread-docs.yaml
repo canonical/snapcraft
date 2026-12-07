@@ -32,7 +32,7 @@ jobs:
           yq eval 'del(.parts.snapcraft.build-environment[] | select(.UV_NO_BINARY == "true"))' -i snap/snapcraft.yaml
 
       - name: Build snap
-        uses: canonical/craft-actions/snapcraft/pack@5d072661cd0e3a60ad1b79d6ba93db88344e2b5b # v1.1.0
+        uses: canonical/craft-actions/snapcraft/pack@e7516b4ca506445c62f75062dc688cc54640e6b4 # v1.1.1
         id: snapcraft
 
       - name: Upload snap artifact
