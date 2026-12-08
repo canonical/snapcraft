@@ -583,8 +583,10 @@ class KDENeon6(GPUExtension):
                 "plugin": "nil",
                 "override-prime": (
                     "set -eux\n"
-                    'find "$CRAFT_PRIME" -type f -path "*/bin/*" -exec '
-                    'sed -E -i "1s|^#!/snap/(kde-qt6-core26-sdk|kf6-core26-sdk|kde-pyside6-core26-sdk)/current/usr/bin/python3|#!/usr/bin/env python3|" {} +\n'
+                    '(find "$CRAFT_PRIME" -type f -path "*/bin/*" -exec grep -IlZ "^#!/snap/\\(kde-qt6-core26-sdk\\|kf6-core26-sdk\\|kde-pyside6-core26-sdk\\)/current/usr/bin/python3" {} + || true) '
+                    '| xargs -0 -r sed -i "1s|^#!/snap/\\(kde-qt6-core26-sdk\\|kf6-core26-sdk\\|kde-pyside6-core26-sdk\\)/current/usr/bin/python3|#!/usr/bin/env python3|"\n'
+                    '(find "$CRAFT_PRIME" -type f -path "*/bin/*" -exec grep -IlZ "^#!/usr/bin/python3" {} + || true) '
+                    '| xargs -0 -r sed -i "1s|^#!/usr/bin/python3|#!/usr/bin/env python3|"\n'
                 ),
             }
 
