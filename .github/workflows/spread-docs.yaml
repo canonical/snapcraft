@@ -64,8 +64,10 @@ jobs:
           path: tests
 
       - name: Run docs spread tests
-        run: |
-          spread openstack:...docs...
+        uses: canonical/starflow/run-spread@main
+        with:
+          args: openstack:...docs...
+          junit-name: docs
 
       - name: Discard spread workers
         if: always()
