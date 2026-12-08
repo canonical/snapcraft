@@ -537,7 +537,7 @@ def test_use_craftapp_lib(snapcraft_yaml, base, build_base, use_craftapp_lib):
 def test_invalid_project_file_selection_is_deferred(snapcraft_yaml, monkeypatch):
     """A bad project-file selection does not fail application startup."""
     snapcraft_yaml(base="core24")
-    monkeypatch.setenv("CRAFT_PROJECT_FILE", "snap/snapcraft-missing.yaml")
+    monkeypatch.setenv("SNAPCRAFT_PROJECT_FILE", "snap/snapcraft-missing.yaml")
 
     app = application.create_app()
 
@@ -548,7 +548,7 @@ def test_unreadable_project_file_selection_is_deferred(snapcraft_yaml, monkeypat
     """An unreadable selected project file is deferred, not a traceback."""
     snapcraft_yaml(base="core24")
     snapcraft_yaml(filename="snap/snapcraft-fips.yaml", base="core24")
-    monkeypatch.setenv("CRAFT_PROJECT_FILE", "snap/snapcraft-fips.yaml")
+    monkeypatch.setenv("SNAPCRAFT_PROJECT_FILE", "snap/snapcraft-fips.yaml")
     real_open = Path.open
 
     def fail_variant(self: Path, *args, **kwargs):
@@ -754,13 +754,13 @@ def test_get_argv_command_with_options(args, expected_command, monkeypatch):
 
 @pytest.fixture
 def restore_project_file_env():
-    """Restore CRAFT_PROJECT_FILE after a hook assigns it."""
-    previous = os.environ.get("CRAFT_PROJECT_FILE")
+    """Restore SNAPCRAFT_PROJECT_FILE after a hook assigns it."""
+    previous = os.environ.get("SNAPCRAFT_PROJECT_FILE")
     yield
     if previous is None:
-        os.environ.pop("CRAFT_PROJECT_FILE", None)
+        os.environ.pop("SNAPCRAFT_PROJECT_FILE", None)
     else:
-        os.environ["CRAFT_PROJECT_FILE"] = previous
+        os.environ["SNAPCRAFT_PROJECT_FILE"] = previous
 
 
 def _write_project_variant_hook(project_dir, script: str) -> None:
@@ -801,7 +801,7 @@ def test_discovery_does_not_run_project_variant_hook(
 
     assert not (new_dir / "hook-ran").exists()
     assert app._use_craftapp_lib is True
-    assert "CRAFT_PROJECT_FILE" not in os.environ
+    assert "SNAPCRAFT_PROJECT_FILE" not in os.environ
 
 
 def test_get_app_info_does_not_run_project_variant_hook(
@@ -817,7 +817,7 @@ def test_get_app_info_does_not_run_project_variant_hook(
     application.get_app_info()
 
     assert not (new_dir / "hook-ran").exists()
-    assert "CRAFT_PROJECT_FILE" not in os.environ
+    assert "SNAPCRAFT_PROJECT_FILE" not in os.environ
 
 
 def test_default_command_runs_project_variant_hook(
@@ -832,7 +832,7 @@ def test_default_command_runs_project_variant_hook(
     app = application.create_app()
 
     assert app._use_craftapp_lib is True
-    assert os.environ["CRAFT_PROJECT_FILE"] == "snap/snapcraft-fips.yaml"
+    assert os.environ["SNAPCRAFT_PROJECT_FILE"] == "snap/snapcraft-fips.yaml"
 
 
 def test_pull_uses_variant_base_before_codebase_choice(
@@ -847,7 +847,7 @@ def test_pull_uses_variant_base_before_codebase_choice(
     app = application.create_app()
 
     assert app._use_craftapp_lib is True
-    assert os.environ["CRAFT_PROJECT_FILE"] == "snap/snapcraft-fips.yaml"
+    assert os.environ["SNAPCRAFT_PROJECT_FILE"] == "snap/snapcraft-fips.yaml"
 
 
 def test_plugins_runs_project_variant_hook(
@@ -950,7 +950,7 @@ def test_pack_directory_after_end_of_options_runs_hook(
     app = application.create_app()
 
     assert app._use_craftapp_lib is True
-    assert os.environ["CRAFT_PROJECT_FILE"] == "snap/snapcraft-fips.yaml"
+    assert os.environ["SNAPCRAFT_PROJECT_FILE"] == "snap/snapcraft-fips.yaml"
 
 
 @pytest.mark.parametrize("output_option", ["--output", "--out"])
@@ -966,7 +966,7 @@ def test_pack_output_option_runs_project_variant_hook(
     app = application.create_app()
 
     assert app._use_craftapp_lib is True
-    assert os.environ["CRAFT_PROJECT_FILE"] == "snap/snapcraft-fips.yaml"
+    assert os.environ["SNAPCRAFT_PROJECT_FILE"] == "snap/snapcraft-fips.yaml"
 
 
 def test_implied_pack_directory_runs_hook(
@@ -981,7 +981,7 @@ def test_implied_pack_directory_runs_hook(
     app = application.create_app()
 
     assert app._use_craftapp_lib is True
-    assert os.environ["CRAFT_PROJECT_FILE"] == "snap/snapcraft-fips.yaml"
+    assert os.environ["SNAPCRAFT_PROJECT_FILE"] == "snap/snapcraft-fips.yaml"
 
 
 def test_output_named_version_runs_project_variant_hook(
@@ -996,7 +996,7 @@ def test_output_named_version_runs_project_variant_hook(
     app = application.create_app()
 
     assert app._use_craftapp_lib is True
-    assert os.environ["CRAFT_PROJECT_FILE"] == "snap/snapcraft-fips.yaml"
+    assert os.environ["SNAPCRAFT_PROJECT_FILE"] == "snap/snapcraft-fips.yaml"
 
 
 def test_output_named_version_falls_back_for_core22(snapcraft_yaml, monkeypatch):
@@ -1021,7 +1021,7 @@ def test_implied_pack_output_runs_project_variant_hook(
     app = application.create_app()
 
     assert app._use_craftapp_lib is True
-    assert os.environ["CRAFT_PROJECT_FILE"] == "snap/snapcraft-fips.yaml"
+    assert os.environ["SNAPCRAFT_PROJECT_FILE"] == "snap/snapcraft-fips.yaml"
 
 
 def test_pack_directory_runs_project_variant_hook(
@@ -1036,7 +1036,7 @@ def test_pack_directory_runs_project_variant_hook(
     app = application.create_app()
 
     assert app._use_craftapp_lib is True
-    assert os.environ["CRAFT_PROJECT_FILE"] == "snap/snapcraft-fips.yaml"
+    assert os.environ["SNAPCRAFT_PROJECT_FILE"] == "snap/snapcraft-fips.yaml"
 
 
 def test_pack_directory_named_help_runs_project_variant_hook(
@@ -1051,7 +1051,7 @@ def test_pack_directory_named_help_runs_project_variant_hook(
     app = application.create_app()
 
     assert app._use_craftapp_lib is True
-    assert os.environ["CRAFT_PROJECT_FILE"] == "snap/snapcraft-fips.yaml"
+    assert os.environ["SNAPCRAFT_PROJECT_FILE"] == "snap/snapcraft-fips.yaml"
 
 
 def test_output_named_help_runs_project_variant_hook(
@@ -1066,15 +1066,15 @@ def test_output_named_help_runs_project_variant_hook(
     app = application.create_app()
 
     assert app._use_craftapp_lib is True
-    assert os.environ["CRAFT_PROJECT_FILE"] == "snap/snapcraft-fips.yaml"
+    assert os.environ["SNAPCRAFT_PROJECT_FILE"] == "snap/snapcraft-fips.yaml"
 
 
 def test_set_project_file_selects_variant_when_hook_is_not_run(
     snapcraft_yaml, new_dir, monkeypatch, restore_project_file_env
 ):
-    """A set CRAFT_PROJECT_FILE selects the file even when the hook is skipped."""
+    """A set SNAPCRAFT_PROJECT_FILE selects the file even when the hook is skipped."""
     monkeypatch.setattr(sys, "argv", ["snapcraft", "version"])
-    monkeypatch.setenv("CRAFT_PROJECT_FILE", "snap/snapcraft-fips.yaml")
+    monkeypatch.setenv("SNAPCRAFT_PROJECT_FILE", "snap/snapcraft-fips.yaml")
     snapcraft_yaml(base="core22")
     snapcraft_yaml(filename="snap/snapcraft-fips.yaml", base="core24")
     _write_project_variant_hook(new_dir, "touch hook-ran\nexit 1\n")

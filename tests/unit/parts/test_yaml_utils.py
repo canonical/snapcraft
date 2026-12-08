@@ -277,7 +277,7 @@ def test_get_snap_project_variant_sibling(project, new_dir, monkeypatch):
     _write_project_file(new_dir, project)
     variant = project.project_file.parent / "snapcraft-fips.yaml"
     (new_dir / variant).write_text("name: fips\n", encoding="utf-8")
-    monkeypatch.setenv("CRAFT_PROJECT_FILE", variant.as_posix())
+    monkeypatch.setenv("SNAPCRAFT_PROJECT_FILE", variant.as_posix())
 
     actual = yaml_utils.get_snap_project(new_dir)
 
@@ -292,7 +292,7 @@ def test_get_snap_project_variant_filename_is_from_root(new_dir, monkeypatch):
     variant = project.project_file.with_name("snapcraft-fips.yaml")
     (new_dir / variant).write_text("name: fips\n", encoding="utf-8")
     (new_dir / "snapcraft-fips.yaml").write_text("name: root\n", encoding="utf-8")
-    monkeypatch.setenv("CRAFT_PROJECT_FILE", "snapcraft-fips.yaml")
+    monkeypatch.setenv("SNAPCRAFT_PROJECT_FILE", "snapcraft-fips.yaml")
 
     with pytest.raises(errors.SnapcraftError) as raised:
         yaml_utils.get_snap_project(new_dir)
@@ -301,10 +301,10 @@ def test_get_snap_project_variant_filename_is_from_root(new_dir, monkeypatch):
 
 
 def test_get_snap_project_blank_project_file_is_unset(new_dir, monkeypatch):
-    """A blank CRAFT_PROJECT_FILE keeps the default project file."""
+    """A blank SNAPCRAFT_PROJECT_FILE keeps the default project file."""
     project = yaml_utils._SNAP_PROJECT_FILES[0]
     _write_project_file(new_dir, project)
-    monkeypatch.setenv("CRAFT_PROJECT_FILE", "  ")
+    monkeypatch.setenv("SNAPCRAFT_PROJECT_FILE", "  ")
 
     assert yaml_utils.get_snap_project(new_dir) == project
 
@@ -313,7 +313,7 @@ def test_get_snap_project_blank_project_file_is_unset(new_dir, monkeypatch):
 def test_get_snap_project_explicit_default_file(project, new_dir, monkeypatch):
     """Each default project file can be selected by its path from the project root."""
     _write_project_file(new_dir, project)
-    monkeypatch.setenv("CRAFT_PROJECT_FILE", project.project_file.as_posix())
+    monkeypatch.setenv("SNAPCRAFT_PROJECT_FILE", project.project_file.as_posix())
 
     assert yaml_utils.get_snap_project(new_dir) == project
 
@@ -322,7 +322,7 @@ def test_get_snap_project_snapcraft_yaml_is_not_hidden_default(new_dir, monkeypa
     """``snapcraft.yaml`` does not select ``.snapcraft.yaml``."""
     project = yaml_utils._SNAP_PROJECT_FILES[3]
     _write_project_file(new_dir, project)
-    monkeypatch.setenv("CRAFT_PROJECT_FILE", "snapcraft.yaml")
+    monkeypatch.setenv("SNAPCRAFT_PROJECT_FILE", "snapcraft.yaml")
 
     with pytest.raises(errors.SnapcraftError) as raised:
         yaml_utils.get_snap_project(new_dir)
@@ -342,7 +342,7 @@ def test_get_snap_project_variant_wrong_directory(selected, new_dir, monkeypatch
     """A path outside the default project file's directory is rejected."""
     project = yaml_utils._SNAP_PROJECT_FILES[2]
     _write_project_file(new_dir, project)
-    monkeypatch.setenv("CRAFT_PROJECT_FILE", selected)
+    monkeypatch.setenv("SNAPCRAFT_PROJECT_FILE", selected)
 
     with pytest.raises(errors.SnapcraftError) as raised:
         yaml_utils.get_snap_project(new_dir)
@@ -355,7 +355,7 @@ def test_get_snap_project_variant_missing(new_dir, monkeypatch):
     project = yaml_utils._SNAP_PROJECT_FILES[2]
     _write_project_file(new_dir, project)
     monkeypatch.setenv(
-        "CRAFT_PROJECT_FILE",
+        "SNAPCRAFT_PROJECT_FILE",
         project.project_file.with_name("snapcraft-fips.yaml").as_posix(),
     )
 
@@ -375,7 +375,7 @@ def test_get_snap_project_variant_symlink_must_stay_beside_default(
     outside.write_text("name: outside\n", encoding="utf-8")
     link = new_dir / project.project_file.with_name("snapcraft-fips.yaml")
     link.symlink_to(outside)
-    monkeypatch.setenv("CRAFT_PROJECT_FILE", link.relative_to(new_dir).as_posix())
+    monkeypatch.setenv("SNAPCRAFT_PROJECT_FILE", link.relative_to(new_dir).as_posix())
 
     with pytest.raises(errors.SnapcraftError) as raised:
         yaml_utils.get_snap_project(new_dir)
@@ -391,7 +391,7 @@ def test_get_snap_project_variant_symlink_in_directory(new_dir, monkeypatch):
     target.write_text("name: real\n", encoding="utf-8")
     link = new_dir / project.project_file.with_name("snapcraft-fips.yaml")
     link.symlink_to(target.name)
-    monkeypatch.setenv("CRAFT_PROJECT_FILE", link.relative_to(new_dir).as_posix())
+    monkeypatch.setenv("SNAPCRAFT_PROJECT_FILE", link.relative_to(new_dir).as_posix())
 
     actual = yaml_utils.get_snap_project(new_dir)
 
@@ -401,13 +401,13 @@ def test_get_snap_project_variant_symlink_in_directory(new_dir, monkeypatch):
 
 @pytest.fixture
 def restore_project_file_env():
-    """Restore ``CRAFT_PROJECT_FILE`` after a hook assigns it."""
-    previous = os.environ.get("CRAFT_PROJECT_FILE")
+    """Restore ``SNAPCRAFT_PROJECT_FILE`` after a hook assigns it."""
+    previous = os.environ.get("SNAPCRAFT_PROJECT_FILE")
     yield
     if previous is None:
-        os.environ.pop("CRAFT_PROJECT_FILE", None)
+        os.environ.pop("SNAPCRAFT_PROJECT_FILE", None)
     else:
-        os.environ["CRAFT_PROJECT_FILE"] = previous
+        os.environ["SNAPCRAFT_PROJECT_FILE"] = previous
 
 
 def _write_hook(project_dir: pathlib.Path, relative: str, script: str) -> pathlib.Path:
@@ -442,18 +442,18 @@ def test_get_snap_project_hook_beside_default(
 
     assert actual.project_file == variant
     assert actual.assets_dir == project.assets_dir
-    assert os.environ["CRAFT_PROJECT_FILE"] == variant.as_posix()
+    assert os.environ["SNAPCRAFT_PROJECT_FILE"] == variant.as_posix()
 
 
 def test_get_snap_project_set_variable_skips_hook(
     new_dir, monkeypatch, restore_project_file_env
 ):
-    """A set CRAFT_PROJECT_FILE skips the project-variant hook."""
+    """A set SNAPCRAFT_PROJECT_FILE skips the project-variant hook."""
     project = yaml_utils._SNAP_PROJECT_FILES[0]
     _write_project_file(new_dir, project)
     variant = new_dir / "snapcraft-fips.yaml"
     variant.write_text("name: fips\n", encoding="utf-8")
-    monkeypatch.setenv("CRAFT_PROJECT_FILE", "snapcraft-fips.yaml")
+    monkeypatch.setenv("SNAPCRAFT_PROJECT_FILE", "snapcraft-fips.yaml")
     _write_hook(new_dir, "project-variant", "touch hook-ran\nexit 1\n")
 
     actual = yaml_utils.get_snap_project(new_dir)
@@ -472,7 +472,7 @@ def test_get_snap_project_run_hook_false_keeps_default(
 
     assert yaml_utils.get_snap_project(new_dir, run_hook=False) == project
     assert not (new_dir / "hook-ran").exists()
-    assert "CRAFT_PROJECT_FILE" not in os.environ
+    assert "SNAPCRAFT_PROJECT_FILE" not in os.environ
 
 
 def test_get_snap_project_hook_selects_default_file(
@@ -505,7 +505,7 @@ def test_get_snap_project_hook_selects_build_aux_variant(
 
     assert actual.project_file == variant
     assert actual.assets_dir == project.assets_dir
-    assert os.environ["CRAFT_PROJECT_FILE"] == variant.as_posix()
+    assert os.environ["SNAPCRAFT_PROJECT_FILE"] == variant.as_posix()
 
 
 @pytest.mark.parametrize("printed", ["snapcraft-fips.yaml", "../snapcraft-fips.yaml"])
@@ -522,8 +522,8 @@ def test_get_snap_project_hook_bad_path_names_the_hook(
 
     message = str(raised.value)
     assert "hook printed" in message
-    assert "CRAFT_PROJECT_FILE" not in message
-    assert "CRAFT_PROJECT_FILE" not in os.environ
+    assert "SNAPCRAFT_PROJECT_FILE" not in message
+    assert "SNAPCRAFT_PROJECT_FILE" not in os.environ
 
 
 def test_get_snap_project_unreadable_variant(
@@ -552,7 +552,7 @@ def test_get_snap_project_unreadable_variant(
 
 
 def test_get_snap_project_hook_runs_once(new_dir, restore_project_file_env):
-    """A later lookup reads CRAFT_PROJECT_FILE and does not run the hook again."""
+    """A later lookup reads SNAPCRAFT_PROJECT_FILE and does not run the hook again."""
     project = yaml_utils._SNAP_PROJECT_FILES[0]
     _write_project_file(new_dir, project)
     (new_dir / "snapcraft-fips.yaml").write_text("name: fips\n", encoding="utf-8")
@@ -591,7 +591,7 @@ def test_get_snap_project_hook_rejects_changed_variant(
         yaml_utils.get_snap_project(new_dir)
 
     assert "changed" in str(raised.value)
-    assert "CRAFT_PROJECT_FILE" not in os.environ
+    assert "SNAPCRAFT_PROJECT_FILE" not in os.environ
 
 
 def test_get_snap_project_hook_rejects_symlink_outside_project(

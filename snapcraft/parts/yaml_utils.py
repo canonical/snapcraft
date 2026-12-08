@@ -53,7 +53,7 @@ class _SnapProject:
     assets_dir: Path = Path("snap")
 
 
-_PROJECT_FILE_ENV = "CRAFT_PROJECT_FILE"
+_PROJECT_FILE_ENV = "SNAPCRAFT_PROJECT_FILE"
 _PROJECT_FILE_VARIANT = re.compile(r"^snapcraft-.+\.yaml$")
 _PROJECT_VARIANT_HOOK_NAME = "project-variant"
 _PROJECT_VARIANT_HOOK_TIMEOUT = 5
@@ -248,14 +248,14 @@ def get_snap_project(
 ) -> _SnapProject:
     """Find the snapcraft.yaml to load.
 
-    When ``CRAFT_PROJECT_FILE`` is unset, the ``project-variant`` hook
+    When ``SNAPCRAFT_PROJECT_FILE`` is unset, the ``project-variant`` hook
     beside the default project file may print a path. Snapcraft assigns
     that variable.
 
     :param project_dir: The directory to search for the project yaml file. If not
     provided, the current working directory is used.
     :param run_hook: When false, do not run ``project-variant``. A set
-        ``CRAFT_PROJECT_FILE`` is still used.
+        ``SNAPCRAFT_PROJECT_FILE`` is still used.
 
     :raises ProjectDirectoryMissingError: if the project directory does not exist.
     :raises ProjectDirectoryTypeError: if the project directory is not a directory.
@@ -297,7 +297,7 @@ def get_snap_project(
 def _with_project_file_override(
     project_dir: Path, snap_project: _SnapProject, *, run_hook: bool = True
 ) -> _SnapProject:
-    """Return ``snap_project`` or the file selected by ``CRAFT_PROJECT_FILE``.
+    """Return ``snap_project`` or the file selected by ``SNAPCRAFT_PROJECT_FILE``.
 
     The variable is ignored when unset or blank. The ``project-variant``
     hook beside the default project file may then print a path, which

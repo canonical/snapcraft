@@ -121,7 +121,7 @@ and for, the host's architecture.
 Project file
 ------------
 
-``snapcraft remote-build`` reads ``CRAFT_PROJECT_FILE`` on the workstation while it
+``snapcraft remote-build`` reads ``SNAPCRAFT_PROJECT_FILE`` on the workstation while it
 prepares the upload. The build that Launchpad runs does not receive the variable.
 That build loads the default project file unless the project contains a
 ``project-variant`` hook. See :ref:`how-to-select-a-project-file`.

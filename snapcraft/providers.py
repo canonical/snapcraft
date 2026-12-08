@@ -234,7 +234,7 @@ def get_command_environment(
         "SNAPCRAFT_BUILD_FOR",
         "SNAPCRAFT_BUILD_INFO",
         "SNAPCRAFT_IMAGE_INFO",
-        "CRAFT_PROJECT_FILE",
+        "SNAPCRAFT_PROJECT_FILE",
         "SNAPCRAFT_MAX_PARALLEL_BUILD_COUNT",
     ]:
         if env_key not in os.environ:

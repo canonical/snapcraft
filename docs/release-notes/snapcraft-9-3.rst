@@ -39,11 +39,13 @@ Select a project file
 ~~~~~~~~~~~~~~~~~~~~~
 
 Snapcraft can load the default project file or a ``snapcraft-<name>.yaml`` project
-variant in the same directory. Set ``CRAFT_PROJECT_FILE`` to a path from the project
+variant in the same directory. Set ``SNAPCRAFT_PROJECT_FILE`` to a path from the project
 root, or add a ``project-variant`` executable beside the default project file. The
 hook prints the path when the variable is unset. A managed build receives the
 variable from the host. A Launchpad build does not, so the hook selects the file
-during that build.
+during that build. When ``SNAPCRAFT_BUILD_INFO`` is set, the selected file is
+packed as ``snap/snapcraft.yaml``. ``snap/manifest.yaml`` records the selected
+path from the project root in ``snapcraft-project-file``.
 
 See :ref:`how-to-select-a-project-file`.
 

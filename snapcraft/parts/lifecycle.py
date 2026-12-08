@@ -391,6 +391,8 @@ def _generate_manifest(
         for key in ("stage", "prime", "stage-packages", "build-packages"):
             part.setdefault(key, [])
 
+    # Copy the project file into the snap as snap/snapcraft.yaml.
+    snap_project = yaml_utils.get_snap_project()
     manifest.write(
         project,
         lifecycle.prime_dir,
@@ -399,11 +401,10 @@ def _generate_manifest(
         start_time=start_time,
         image_information=image_information,
         primed_stage_packages=lifecycle.get_primed_stage_packages(),
+        project_file=snap_project.project_file.as_posix(),
     )
     emit.progress("Generated snap manifest", permanent=True)
 
-    # Copy the project file into the snap as snap/snapcraft.yaml.
-    snap_project = yaml_utils.get_snap_project()
     destination = lifecycle.prime_dir / "snap" / "snapcraft.yaml"
     destination.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(snap_project.project_file, destination)

@@ -390,6 +390,7 @@ def test_write_metadata_with_manifest(
     manifest = models.Manifest.model_validate(manifest_dict)
 
     assert manifest.snapcraft_version == __version__
+    assert manifest_dict["snapcraft-project-file"] == "snapcraft.yaml"
     assert (
         dt.datetime.fromisoformat(manifest.snapcraft_started_at[:-1])
         == fake_services.lifecycle._start_time

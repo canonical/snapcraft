@@ -26,6 +26,7 @@ import craft_application.errors
 import craft_parts
 import pydantic
 import pytest
+import yaml
 from craft_cli import EmitterMode, emit
 from craft_cli.pytest_plugin import raises_craft_error
 from craft_parts import (
@@ -219,7 +220,9 @@ def test_generate_manifest_packs_variant_as_snapcraft_yaml(
     default.write_text("name: default\n", encoding="utf-8")
     variant = default.with_name("snapcraft-fips.yaml")
     variant.write_text("name: fips\n", encoding="utf-8")
-    monkeypatch.setenv("CRAFT_PROJECT_FILE", variant.relative_to(new_dir).as_posix())
+    monkeypatch.setenv(
+        "SNAPCRAFT_PROJECT_FILE", variant.relative_to(new_dir).as_posix()
+    )
 
     packed = _generate_manifest(new_dir, mocker)
 
@@ -231,7 +234,7 @@ def test_generate_manifest_packs_hidden_default_as_snapcraft_yaml(
     new_dir, mocker, monkeypatch
 ):
     """``.snapcraft.yaml`` is packed as snap/snapcraft.yaml."""
-    monkeypatch.delenv("CRAFT_PROJECT_FILE", raising=False)
+    monkeypatch.delenv("SNAPCRAFT_PROJECT_FILE", raising=False)
     hidden = new_dir / ".snapcraft.yaml"
     hidden.write_text("name: hidden\n", encoding="utf-8")
 
@@ -239,6 +242,56 @@ def test_generate_manifest_packs_hidden_default_as_snapcraft_yaml(
 
     assert packed.read_text(encoding="utf-8") == "name: hidden\n"
     assert not (packed.parent / ".snapcraft.yaml").exists()
+
+
+def _core22_project() -> Project:
+    return Project.unmarshal(
+        {
+            "name": "mytest",
+            "version": "0.1",
+            "summary": "Just some test data",
+            "description": "This is just some test data.",
+            "grade": "stable",
+            "confinement": "strict",
+            "base": "core22",
+            "parts": {"part1": {"plugin": "nil"}},
+        }
+    )
+
+
+def _write_manifest(new_dir) -> Path:
+    lifecycle = Mock()
+    lifecycle.prime_dir = new_dir / "prime"
+    lifecycle.get_part_pull_assets.return_value = None
+    lifecycle.get_primed_stage_packages.return_value = []
+    parts_lifecycle._generate_manifest(
+        _core22_project(),
+        lifecycle=lifecycle,
+        start_time=datetime.now(),
+        parsed_args=argparse.Namespace(manifest_image_information=None),
+    )
+    return lifecycle.prime_dir / "snap" / "manifest.yaml"
+
+
+def test_generate_manifest_records_variant_path(new_dir, monkeypatch):
+    """The manifest records a snapcraft-<name>.yaml variant."""
+    (new_dir / "snapcraft.yaml").write_text("name: default\n", encoding="utf-8")
+    (new_dir / "snapcraft-fips.yaml").write_text("name: fips\n", encoding="utf-8")
+    monkeypatch.setenv("SNAPCRAFT_PROJECT_FILE", "snapcraft-fips.yaml")
+
+    manifest = yaml.safe_load(_write_manifest(new_dir).read_text(encoding="utf-8"))
+
+    assert manifest["snapcraft-project-file"] == "snapcraft-fips.yaml"
+
+
+def test_generate_manifest_records_hidden_default_path(new_dir, monkeypatch):
+    """The manifest records .snapcraft.yaml when that file is the default."""
+    monkeypatch.delenv("SNAPCRAFT_PROJECT_FILE", raising=False)
+    (new_dir / ".snapcraft.yaml").write_text("name: hidden\n", encoding="utf-8")
+
+    manifest = yaml.safe_load(_write_manifest(new_dir).read_text(encoding="utf-8"))
+
+    assert manifest["snapcraft-project-file"] == ".snapcraft.yaml"
 
 
 @pytest.mark.usefixtures("enable_partitions_feature")
@@ -2168,6 +2221,7 @@ def test_lifecycle_write_metadata(
             start_time=mocker.ANY,
             image_information="{}",
             primed_stage_packages=[],
+            project_file="snap/snapcraft.yaml",
         )
     ]
     source = new_dir / "snap" / "snapcraft.yaml"
