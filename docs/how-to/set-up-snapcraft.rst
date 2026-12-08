@@ -157,7 +157,7 @@ If you're installing Snapcraft as a snap, you can install multiple concurrent
 versions at the same time. Doing so could come in handy if you want to test new
 features in your snaps, before they arrive in a mainstream release.
 
-First, enable parallel installs in snapd:
+First, enable parallel instances in snapd:
 
 .. code:: bash
 
@@ -171,7 +171,7 @@ note of the value in the channel column.
     snap info snapcraft
 
 Install a new instance of Snapcraft with the :external+snap:ref:`instance key naming
-<interfaces-parallel-installs>` syntax, replacing ``<instance>`` with whichever name is
+<interfaces-parallel-instances>` syntax, replacing ``<instance>`` with whichever name is
 appropriate for the instance, and ``<channel>`` with the target channel and track:
 
 .. code:: bash

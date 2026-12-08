@@ -1004,10 +1004,15 @@ class App(models.CraftBaseModel):
     )
     @classmethod
     def _validate_apps_section_content(cls, command: str) -> str:
+        # Snapcraft expands its own build-time variables, such as
+        # "${SNAPCRAFT_PROJECT_NAME}", before the command is written to snap.yaml,
+        # so snapd never sees their braces. Other references, such as "${SNAP}",
+        # reach snapd unchanged and must still be rejected here.
+        project_variable = re.compile(r"\$\{(?:SNAPCRAFT|CRAFT)_[A-Za-z0-9_]+\}")
         # Find any invalid characters in the field.
         # The regex below is derived from snapd's validator code.
         # https://github.com/canonical/snapd/blob/0706e2d0b20ae2bf030863f142b8491b66e80bcb/snap/validate.go#L756
-        if not re.match(r"^[A-Za-z0-9/. _#:$-]*$", command):
+        if not re.match(r"^[A-Za-z0-9/. _#:$-]*$", project_variable.sub("", command)):
             message = "App commands must consist of only alphanumeric characters, spaces, and the following characters: / . _ # : $ -"
             raise ValueError(message)
 
@@ -1205,7 +1210,7 @@ class ContentPlug(models.CraftBaseModel):
 class Platform(models.Platform):
     """Snapcraft project platform definition."""
 
-    build_on: str | UniqueList[str] | None = pydantic.Field(  # ty: ignore[invalid-attribute-override]
+    build_on: str | UniqueList[str] | None = pydantic.Field(  # ty: ignore[incompatible-attribute-override]
         description="The architectures to build the snap on.",
         examples=["arm64", "[amd64, riscv64]"],
         min_length=1,
@@ -1216,7 +1221,7 @@ class Platform(models.Platform):
     into a single-entry list at runtime.
     """
 
-    build_for: SingleEntryList | str | None = pydantic.Field(  # ty: ignore[invalid-attribute-override]
+    build_for: SingleEntryList | str | None = pydantic.Field(  # ty: ignore[incompatible-attribute-override]
         default=None,
         description="The target architecture for the build.",
         examples=["amd64", "[riscv64]"],
@@ -1483,7 +1488,7 @@ class Project(models.Project):
     """
 
     # snapcraft's `source_code` is more general than craft-application
-    source_code: str | UniqueList[str] | None = pydantic.Field(  # ty: ignore[invalid-attribute-override]
+    source_code: str | UniqueList[str] | None = pydantic.Field(  # ty: ignore[incompatible-attribute-override]
         default=None,
         description="The links to the source code of the snap or the original project.",
         examples=["[https://example.com/source-code]"],
@@ -1676,7 +1681,7 @@ class Project(models.Project):
 
     _architectures_in_yaml: bool | None = None
 
-    platforms: dict[str, Platform] | None = pydantic.Field(  # ty: ignore[invalid-attribute-override]
+    platforms: dict[str, Platform] | None = pydantic.Field(  # ty: ignore[incompatible-attribute-override]
         default=None,
         description="The architectures that the snap builds and runs on.",
         examples=[
@@ -2172,7 +2177,7 @@ class Project(models.Project):
     @classmethod
     def unmarshal(cls, data: dict[str, Any]) -> Self:
         """Create a Snapcraft project from a dictionary of data."""
-        return pydantic.TypeAdapter(SnapcraftProject).validate_python(data)
+        return pydantic.TypeAdapter(SnapcraftProject).validate_python(data)  # ty: ignore[invalid-explicit-return]
 
     @override
     def marshal(self) -> dict[str, str | list[str] | dict[str, Any]]:
@@ -2322,9 +2327,9 @@ def _architectures_not_supported_error(info: pydantic.ValidationInfo) -> str:
 class _BaselessProject(Project):
     """Project types that do not require a base."""
 
-    type: Literal[ProjectType.BASE, ProjectType.KERNEL, ProjectType.SNAPD]  # ty: ignore[invalid-mutable-override]
+    type: Literal[ProjectType.BASE, ProjectType.KERNEL, ProjectType.SNAPD]  # ty: ignore[incompatible-mutable-override]
     base: SkipJsonSchema[str | None] = None
-    build_base: Literal["core24", "core26", "devel"] = pydantic.Field(  # ty: ignore[invalid-mutable-override]
+    build_base: Literal["core24", "core26", "devel"] = pydantic.Field(  # ty: ignore[incompatible-mutable-override]
         description="The baseline system that the snap is built in.",
     )
 
@@ -2352,7 +2357,7 @@ class _BaselessProject(Project):
 
 
 class _BaselessCore22Project(_BaselessProject):
-    build_base: Literal["core22"] = pydantic.Field(  # ty: ignore[invalid-attribute-override]
+    build_base: Literal["core22"] = pydantic.Field(  # ty: ignore[incompatible-attribute-override]
         description="The baseline system that the snap is built in.",
     )
 
@@ -2400,8 +2405,8 @@ BaselessProject = Annotated[
 class StableBaseProject(Project):
     """Project types that require a base."""
 
-    type: Literal[ProjectType.APP, ProjectType.GADGET, None] = None  # ty: ignore[invalid-mutable-override]
-    base: StableBase  # ty: ignore[invalid-mutable-override]
+    type: Literal[ProjectType.APP, ProjectType.GADGET, None] = None  # ty: ignore[incompatible-mutable-override]
+    base: StableBase  # ty: ignore[incompatible-mutable-override]
     build_base: str | None = pydantic.Field(
         validate_default=True,
         default=None,
@@ -2434,7 +2439,7 @@ class StableBaseProject(Project):
 
 
 class Core22Project(StableBaseProject):
-    base: Literal["core22"]  # ty: ignore[invalid-attribute-override]
+    base: Literal["core22"]  # ty: ignore[incompatible-attribute-override]
 
     platforms: SkipJsonSchema[dict[str, Platform] | None] = pydantic.Field(
         default=None,
@@ -2478,8 +2483,8 @@ class Core22Project(StableBaseProject):
 
 
 class BareCore22Project(Core22Project):
-    base: Literal["bare"]  # ty: ignore[invalid-attribute-override]
-    build_base: Literal["core22"]  # ty: ignore[invalid-mutable-override]
+    base: Literal["bare"]  # ty: ignore[incompatible-attribute-override]
+    build_base: Literal["core22"]  # ty: ignore[incompatible-mutable-override]
 
     @override
     @pydantic.field_validator("build_base", mode="after")
@@ -2496,9 +2501,9 @@ class BareCore22Project(Core22Project):
 
 
 class Core24Project(StableBaseProject):
-    base: Literal["core24"]  # ty: ignore[invalid-attribute-override]
+    base: Literal["core24"]  # ty: ignore[incompatible-attribute-override]
 
-    architectures: SkipJsonSchema[  # ty: ignore[invalid-mutable-override]
+    architectures: SkipJsonSchema[  # ty: ignore[incompatible-mutable-override]
         Annotated[
             None,
             _custom_error(_architectures_not_supported_error),
@@ -2508,7 +2513,7 @@ class Core24Project(StableBaseProject):
         description="The architectures key is only used in core22 snaps and below. For core24 and newer snaps, use the ``platforms`` key.",
     )
 
-    platforms: dict[str, Platform | None] | None = pydantic.Field(  # ty: ignore[invalid-attribute-override]
+    platforms: dict[str, Platform | None] | None = pydantic.Field(  # ty: ignore[incompatible-attribute-override]
         default=None,
         description="The platforms where the snap can be built and where the resulting snap can run.",
         examples=[
@@ -2528,8 +2533,8 @@ class Core24Project(StableBaseProject):
 
 
 class BareCore24Project(Core24Project):
-    base: Literal["bare"]  # ty: ignore[invalid-attribute-override]
-    build_base: Literal["core24"]  # ty: ignore[invalid-mutable-override]
+    base: Literal["bare"]  # ty: ignore[incompatible-attribute-override]
+    build_base: Literal["core24"]  # ty: ignore[incompatible-mutable-override]
 
     @override
     @pydantic.field_validator("build_base", mode="after")
@@ -2546,7 +2551,7 @@ class BareCore24Project(Core24Project):
 
 
 class Core26Project(Core24Project):
-    base: Literal["core26"]  # ty: ignore[invalid-attribute-override]
+    base: Literal["core26"]  # ty: ignore[incompatible-attribute-override]
 
     @override
     @pydantic.field_validator("build_base", mode="after")
@@ -2563,18 +2568,18 @@ class Core26Project(Core24Project):
 
 
 class DevelBaseProject(Core26Project):
-    base: Literal["devel"]  # ty: ignore[invalid-attribute-override]
-    build_base: Literal["devel"]  # ty: ignore[invalid-mutable-override]
+    base: Literal["devel"]  # ty: ignore[incompatible-attribute-override]
+    build_base: Literal["devel"]  # ty: ignore[incompatible-mutable-override]
 
-    grade: Annotated[  # ty: ignore[invalid-mutable-override]
+    grade: Annotated[  # ty: ignore[incompatible-mutable-override]
         Literal["devel"],
         _custom_error("grade must be 'devel' when build-base is 'devel'"),
     ]
 
 
 class BareCore26Project(Core26Project):
-    base: Literal["bare"]  # ty: ignore[invalid-attribute-override]
-    build_base: Literal["core26"]  # ty: ignore[invalid-mutable-override]
+    base: Literal["bare"]  # ty: ignore[incompatible-attribute-override]
+    build_base: Literal["core26"]  # ty: ignore[incompatible-mutable-override]
 
     @override
     @pydantic.field_validator("build_base", mode="after")
@@ -2591,7 +2596,7 @@ class BareCore26Project(Core26Project):
 
 
 class BareDevelProject(DevelBaseProject):
-    base: Literal["bare"]  # ty: ignore[invalid-attribute-override]
+    base: Literal["bare"]  # ty: ignore[incompatible-attribute-override]
     build_base: Literal["devel"]
 
     @override
