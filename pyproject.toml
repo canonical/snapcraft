@@ -301,7 +301,7 @@ write_to = "snapcraft/_version.py"
 # parts of scheme:
 #   - X.Y.Z - most recent git tag
 #   - post<commits since tag>+g<hash> - present when current commit is not tagged
-#   - +dirty - present when working dir is dirty
+#   - .d<%Y%m%d> - present when working dir is dirty
 # version scheme when no tags exist:
 #   - 0.0.post<total commits>+g<hash>
 version_scheme = "post-release"
@@ -318,9 +318,6 @@ git_describe_command = [
   "--exclude",
   "*[^0-9.]*",
 ]
-# Appends "+dirty" to the version when working dir is dirty
-# Necessary to avoid version numbers being too long
-local_scheme = "dirty-tag"
 # Used when the git version can't be determined, like when building from a worktree.
 fallback_version = "0.0.0"
 
