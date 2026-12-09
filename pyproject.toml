@@ -18,15 +18,15 @@ classifiers = [
 ]
 # Applications should avoid CVEs in direct dependencies by setting a minimum version in 'dependencies'.
 dependencies = [
-  "catkin-pkg==1.1.0; sys_platform == 'linux'",
+  "catkin-pkg==1.1.1; sys_platform == 'linux'",
   "click>=8.3.3",
-  "craft-application[remote]>=7.4.1",
+  "craft-application[remote]>=7.5.1",
   "craft-archives>=2.2.2",
-  "craft-cli>=3.4.0",
+  "craft-cli>=3.5.0",
   "craft-grammar>=2.3.0",
-  "craft-parts>=2.37.1",
+  "craft-parts>=2.38.1",
   "craft-platforms>=0.11.0",
-  "craft-providers>=3.7.1",
+  "craft-providers>=3.8.2",
   "craft-store>=3.3.0",
   "jsonschema==2.6.0",
   "lazr.restfulclient",
@@ -37,13 +37,13 @@ dependencies = [
   "pyelftools",
   # Pygit2 and libgit2 need to match versions.
   # Further info: https://www.pygit2.org/install.html#version-numbers
-  # 1.18 is the last minor version that supports Python 3.10
-  "pygit2~=1.18.2",
+  "pygit2>=1.18.2,<1.19.0; python_version<'3.14'",  # 1.18 is the last minor version that supports Python 3.10
+  "pygit2>=1.19.0,<1.21.0; python_version>='3.14'",  # Ubuntu 26.04 and core26
   "pyxdg",
   "pyyaml",
   "requests>=2.32.4",
   "requests-toolbelt",
-  "setuptools~=84.0.0",
+  "setuptools~=84.2.1",
   "snap-helpers",
   "tabulate",
   "typing-extensions",
@@ -59,6 +59,7 @@ snapcraft = "snapcraft.application:main"
 [dependency-groups]
 dev = [
   "coverage[toml]",
+  "craft-cli[pytest]>=3.5.0",
   "pip",
   "pyinstaller ; sys_platform == 'win32'",
   "pymacaroons",
@@ -73,11 +74,13 @@ dev-noble = ["python-apt~=2.7.0;sys_platform=='linux'"]
 dev-plucky = ["python-apt~=2.9.0;sys_platform=='linux'"]
 dev-questing = ["python-apt~=3.0.0;sys_platform=='linux'"]
 dev-resolute = ["python-apt~=3.0.0;sys_platform=='linux'"]
+dev-stonking = ["python-apt~=3.0.0;sys_platform=='linux'"]
+dev-tenacious = ["python-apt~=3.0.0;sys_platform=='linux'"]
 docs = [
   "pydantic-kitbash~=1.0",
   "sphinx-lint~=1.0",
   "sphinx-pydantic==0.1.1",
-  "sphinx-structured-toc==0.2.0",
+  "sphinx-structured-toc==0.2.1",
   "sphinx-substitution-extensions==2025.1.2",
   "sphinxext-rediraffe==0.3.0",
   { include-group = "docs-sphinx-stack" },
@@ -88,7 +91,6 @@ docs-sphinx-stack = [
   "canonical-sphinx~=0.6",
   "myst-parser~=4.0",
   "packaging~=26.1",
-  "rst2html>=2020.7.4",
   "sphinx-autobuild>=2024.10.3",
   # "sphinx-config-options~=0.1",
   # "sphinx-contributor-listing~=0.1",
@@ -238,6 +240,28 @@ lint.ignore = [
   "S607",  # Partial executable path for subprocess calls
 ]
 
+[tool.ruff.lint.flake8-annotations]
+allow-star-arg-any = true
+
+[tool.ruff.lint.flake8-builtins]
+strict-checking = true
+
+[tool.ruff.lint.pydocstyle]
+ignore-decorators = [  # Functions with these decorators don't have to have docstrings.
+  "typing.overload",  # Default configuration
+  # The next two are variations on override, so child classes don't have to repeat parent classes' docstrings.
+  "typing.override",
+  "typing_extensions.override",
+]
+
+[tool.ruff.lint.pylint]
+max-args = 8
+max-branches = 16
+
+[tool.ruff.lint.pep8-naming]
+# Allow Pydantic's `@validator` decorator to trigger class method treatment.
+classmethod-decorators = ["pydantic.validator", "pydantic.root_validator"]
+
 [tool.ruff.lint.per-file-ignores]
 "tests/**.py" = [  # Some things we want for the main project are unnecessary in tests.
   "D",  # Ignore docstring rules in tests
@@ -258,28 +282,6 @@ lint.ignore = [
   "I001",  # isort leaves init files alone by default, this makes ruff ignore them too.
   "F401",  # Allows unused imports in __init__ files.
 ]
-
-[tool.ruff.lint.flake8-annotations]
-allow-star-arg-any = true
-
-[tool.ruff.lint.flake8-builtins]
-strict-checking = true
-
-[tool.ruff.lint.pydocstyle]
-ignore-decorators = [  # Functions with these decorators don't have to have docstrings.
-  "typing.overload",  # Default configuration
-  # The following are variations on override, so child classes don't have to repeat parent classes' docstrings.
-  "typing.override",
-  "typing_extensions.override",
-]
-
-[tool.ruff.lint.pylint]
-max-args = 8
-max-branches = 16
-
-[tool.ruff.lint.pep8-naming]
-# Allow Pydantic's `@validator` decorator to trigger class method treatment.
-classmethod-decorators = ["pydantic.validator", "pydantic.root_validator"]
 
 [tool.setuptools]
 script-files = ["bin/snapcraftctl-compat"]
@@ -338,6 +340,8 @@ conflicts = [
     { group = "dev-plucky" },
     { group = "dev-questing" },
     { group = "dev-resolute" },
+    { group = "dev-stonking" },
+    { group = "dev-tenacious" },
   ],
 ]
 constraint-dependencies = [
@@ -345,6 +349,8 @@ constraint-dependencies = [
   #
   # Applications should avoid CVEs in transitive dependencies by setting a minimum
   # version in this section.
+  "certifi>=2026.10.19",
+  "oauthlib>=4.0.1",
   "cryptography>=50.0.0",
   "httplib2>=0.32.0",
   # pynacl did a breaking change from 1.5.0 to 1.6.0, bumping libsodium higher than
@@ -360,7 +366,7 @@ constraint-dependencies = [
 
 [[tool.uv.index]]
 name = "python-apt-wheels"
-url = "https://people.canonical.com/~lengau/python-apt-ubuntu-wheels/"  # workaround to get python-apt to install across multiple platforms
+url = "https://lengau.github.io/python-apt-wheels/simple/"  # workaround to get python-apt to install across multiple platforms
 explicit = true
 
 [tool.uv.sources]

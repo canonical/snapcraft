@@ -27,6 +27,7 @@ from pydantic import ValidationError
 
 import snapcraft.parts.plugins as colcon
 from snapcraft.parts.plugins import _ros
+from snapcraft.parts.plugins.colcon_plugin import ColconPluginProperties
 
 
 def test_rosdep_error():
@@ -120,9 +121,10 @@ def test_stage_runtime_dependencies_skips_build_snap_packages(monkeypatch, tmp_p
     monkeypatch.setattr(_ros.catkin_packages, "find_packages", find_packages_mock)
     monkeypatch.setattr(_ros.subprocess, "run", _run)
     monkeypatch.setattr(_ros, "_find_installed_debian_dependencies", _find_installed)
-    monkeypatch.setattr(_ros.Repo, "configure", lambda _name: None)
-    monkeypatch.setattr(_ros.Repo, "fetch_stage_packages", _fetch_stage_packages)
-    monkeypatch.setattr(_ros.Repo, "unpack_stage_packages", lambda **_kwargs: None)
+    repo = _ros.Repo.configure.__self__
+    monkeypatch.setattr(repo, "configure", lambda _name: None)
+    monkeypatch.setattr(repo, "fetch_stage_packages", _fetch_stage_packages)
+    monkeypatch.setattr(repo, "unpack_stage_packages", lambda **_kwargs: None)
 
     callback = _ros.stage_runtime_dependencies.callback
     assert callback is not None
@@ -192,6 +194,7 @@ class TestPluginColconPlugin:
         except ValidationError as e:
             raise AssertionError(f"{e}") from e
 
+        assert isinstance(properties, ColconPluginProperties)
         assert properties.source == "."
         assert properties.colcon_ament_cmake_args == ["ament", "args..."]
         assert properties.colcon_catkin_cmake_args == ["catkin", "args..."]
@@ -274,7 +277,7 @@ class TestPluginColconPlugin:
 
         assert plugin.get_build_commands() == [
             "if [ ! -f /etc/ros/rosdep/sources.list.d/20-default.list ]; then",
-            "sudo --preserve-env=http_proxy,https_proxy rosdep init; fi",
+            "sudo rosdep init; fi",
             'rosdep update --include-eol-distros --rosdistro "${ROS_DISTRO}"',
             'state="$(set +o); set -$-"',
             "set +u",
@@ -352,7 +355,7 @@ class TestPluginColconPlugin:
 
         assert plugin.get_build_commands() == [
             "if [ ! -f /etc/ros/rosdep/sources.list.d/20-default.list ]; then",
-            "sudo --preserve-env=http_proxy,https_proxy rosdep init; fi",
+            "sudo rosdep init; fi",
             'rosdep update --include-eol-distros --rosdistro "${ROS_DISTRO}"',
             'state="$(set +o); set -$-"',
             "set +u",
@@ -430,7 +433,7 @@ class TestPluginColconPlugin:
 
         assert plugin.get_build_commands() == [
             "if [ ! -f /etc/ros/rosdep/sources.list.d/20-default.list ]; then",
-            "sudo --preserve-env=http_proxy,https_proxy rosdep init; fi",
+            "sudo rosdep init; fi",
             'rosdep update --include-eol-distros --rosdistro "${ROS_DISTRO}"',
             'state="$(set +o); set -$-"',
             "set +u",
@@ -495,6 +498,52 @@ class TestPluginColconPlugin:
             '--target-arch "${CRAFT_TARGET_ARCH}" '
             f"--stage-cache-dir {new_dir} --base core26",
         ]
+
+    def test_get_build_commands_ignores_empty_proxy(
+        self, setup_method_fixture, new_dir, monkeypatch
+    ):
+        """An empty proxy must not be forwarded to rosdep."""
+        plugin = setup_method_fixture("core22", new_dir)
+
+        monkeypatch.setattr(sys, "path", ["", "/test"])
+        monkeypatch.setattr(sys, "executable", "/test/python3")
+        monkeypatch.setattr(_ros, "__file__", "/test/_ros.py")
+        monkeypatch.setattr(
+            os,
+            "environ",
+            {"PATH": "/bin:/test", "http_proxy": "", "https_proxy": ""},
+        )
+
+        commands = plugin.get_build_commands()
+
+        assert "sudo rosdep init; fi" in commands
+        assert not any("--preserve-env" in command for command in commands)
+        stage_command = next(command for command in commands if "env -i " in command)
+        assert "PATH=/bin:/test" in stage_command
+        assert "http_proxy=" not in stage_command
+        assert "https_proxy=" not in stage_command
+
+    def test_get_build_commands_preserves_nonempty_proxy_only(
+        self, setup_method_fixture, new_dir, monkeypatch
+    ):
+        """Only a non-empty proxy is preserved for rosdep."""
+        plugin = setup_method_fixture("core22", new_dir)
+
+        monkeypatch.setattr(sys, "path", ["", "/test"])
+        monkeypatch.setattr(sys, "executable", "/test/python3")
+        monkeypatch.setattr(_ros, "__file__", "/test/_ros.py")
+        monkeypatch.setattr(
+            os,
+            "environ",
+            {"http_proxy": "http://foo", "https_proxy": ""},
+        )
+
+        commands = plugin.get_build_commands()
+
+        assert "sudo --preserve-env=http_proxy rosdep init; fi" in commands
+        stage_command = next(command for command in commands if "env -i " in command)
+        assert "http_proxy=http://foo" in stage_command
+        assert "https_proxy=" not in stage_command
 
     def test_get_build_commands_with_all_properties_core22(
         self, setup_method_fixture, new_dir, monkeypatch

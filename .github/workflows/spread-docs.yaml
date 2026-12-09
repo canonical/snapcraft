@@ -18,7 +18,7 @@ on:
 
 jobs:
   docs-snap-build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
 
     steps:
       - name: Checkout code
@@ -32,14 +32,14 @@ jobs:
           yq eval 'del(.parts.snapcraft.build-environment[] | select(.UV_NO_BINARY == "true"))' -i snap/snapcraft.yaml
 
       - name: Build snap
-        uses: canonical/action-build@v1
+        uses: canonical/craft-actions/snapcraft/pack@e7516b4ca506445c62f75062dc688cc54640e6b4 # v1.1.1
         id: snapcraft
 
       - name: Upload snap artifact
         uses: actions/upload-artifact@v7
         with:
           name: snap
-          path: ${{ steps.snapcraft.outputs.snap }}
+          path: ${{ steps.snapcraft.outputs.snaps }}
 
   docs-spread-tests:
     runs-on: [self-hosted, spread-enabled]
@@ -64,8 +64,10 @@ jobs:
           path: tests
 
       - name: Run docs spread tests
-        run: |
-          spread openstack:...docs...
+        uses: canonical/starflow/run-spread@main
+        with:
+          args: openstack:...docs...
+          junit-name: docs
 
       - name: Discard spread workers
         if: always()

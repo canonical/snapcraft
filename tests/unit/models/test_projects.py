@@ -975,30 +975,79 @@ class TestProjectValidation:
             ),
         ],
     )
-    def test_snapcraftctl_error(self, key, script, project_yaml_data):
-        """Error when snapcraftctl is used in core26."""
+    @pytest.mark.parametrize(
+        ("base", "build_base", "snap_type"),
+        [
+            *(
+                pytest.param(base, None, None, id=f"base-{base}")
+                for base in const.CURRENT_BASES - {"core22", "core24"}
+            ),
+            *(
+                pytest.param(None, build_base, "kernel", id=f"build-base-{build_base}")
+                for build_base in const.CURRENT_BASES - {"core22", "core24"}
+            ),
+            *(
+                pytest.param("bare", build_base, None, id=f"bare-{build_base}")
+                for build_base in const.CURRENT_BASES - {"core22", "core24"}
+            ),
+        ],
+    )
+    def test_snapcraftctl_error(
+        self, key, script, base, build_base, snap_type, project_yaml_data
+    ):
+        """Error when snapcraftctl is used for core26 and higher."""
         parts_data = {"my-part": {"plugin": "nil", key: script}}
         error = re.escape(
             f"Can't use 'snapcraftctl' in the {key} script for part 'my-part'. "
             "Use 'craftctl' instead."
         )
+        kwargs: dict[str, Any] = {"grade": "devel"}
+        if base is not None:
+            kwargs["base"] = base
+        if build_base is not None:
+            kwargs["build_base"] = build_base
+        if snap_type is not None:
+            kwargs["type"] = snap_type
+
+        data = project_yaml_data(parts=parts_data, **kwargs)
+        if base is None:
+            data.pop("base")
 
         with pytest.raises(pydantic.ValidationError, match=error):
-            Project.unmarshal(
-                project_yaml_data(
-                    base="core26", build_base="devel", grade="devel", parts=parts_data
-                )
-            )
+            Project.unmarshal(data)
 
     @pytest.mark.parametrize(
         "key", ["override-pull", "override-build", "override-stage", "override-prime"]
     )
-    @pytest.mark.parametrize("base", ["core22", "core24"])
-    def test_snapcraftctl_old_bases(self, key, base, project_yaml_data):
-        """snapcraftctl can be used for core22 and core24 bases."""
+    @pytest.mark.parametrize(
+        ("base", "build_base", "snap_type"),
+        [
+            pytest.param("bare", "core22", None, id="bare-core22"),
+            pytest.param("bare", "core24", None, id="bare-core24"),
+            pytest.param("core22", None, None, id="base-core22"),
+            pytest.param("core24", None, None, id="base-core24"),
+            pytest.param(None, "core22", "kernel", id="build-base-core22"),
+            pytest.param(None, "core24", "kernel", id="build-base-core24"),
+        ],
+    )
+    def test_snapcraftctl_old_bases(
+        self, key, base, build_base, snap_type, project_yaml_data
+    ):
+        """snapcraftctl can be used when base or build-base is core22 or core24."""
         parts_data = {"my-part": {"plugin": "nil", key: "snapcraftctl"}}
+        kwargs: dict[str, Any] = {}
+        if base is not None:
+            kwargs["base"] = base
+        if build_base is not None:
+            kwargs["build_base"] = build_base
+        if snap_type is not None:
+            kwargs["type"] = snap_type
 
-        Project.unmarshal(project_yaml_data(base=base, parts=parts_data))
+        data = project_yaml_data(parts=parts_data, **kwargs)
+        if base is None:
+            data.pop("base")
+
+        Project.unmarshal(data)
 
 
 class TestHookValidation:
@@ -1071,7 +1120,9 @@ class TestPlatforms:
     @pytest.mark.parametrize("build_for", [[arch] for arch in const.SnapArch])
     def test_platform_validation_lists(self, build_on, build_for, project_yaml_data):
         """Unmarshal build-on and build-for lists."""
-        platform_data = Platform(**{"build-on": build_on, "build-for": build_for})
+        platform_data = Platform.model_validate(
+            {"build-on": build_on, "build-for": build_for}
+        )
 
         assert platform_data.build_for == build_for
         assert platform_data.build_on == build_on
@@ -1080,7 +1131,9 @@ class TestPlatforms:
     @pytest.mark.parametrize("build_for", const.SnapArch)
     def test_platform_validation_strings(self, build_on, build_for, project_yaml_data):
         """Unmarshal and vectorize build-on and build-for strings."""
-        platform_data = Platform(**{"build-on": build_on, "build-for": build_for})
+        platform_data = Platform.model_validate(
+            {"build-on": build_on, "build-for": build_for}
+        )
 
         assert platform_data.build_for == [build_for]
         assert platform_data.build_on == [build_on]
@@ -1715,11 +1768,55 @@ class TestAppValidation:
     @pytest.mark.parametrize(
         "value",
         [
+            pytest.param("bin/${SNAPCRAFT_PROJECT_NAME}", id="braces"),
+            pytest.param(
+                "${SNAPCRAFT_PROJECT_NAME}/bin/mkbird --chirps 5", id="braces_leading"
+            ),
+            pytest.param(
+                "bin/${SNAPCRAFT_PROJECT_NAME}-${SNAPCRAFT_PROJECT_VERSION}",
+                id="braces_multiple",
+            ),
+            pytest.param("bin/${CRAFT_ARCH_BUILD_FOR}/mkbird", id="braces_craft"),
+            pytest.param("bin/$SNAPCRAFT_PROJECT_NAME", id="no_braces"),
+        ],
+    )
+    def test_app_command_lexicon_project_variable(
+        self, app_yaml_data, key: str, value: str
+    ):
+        """Verify that Snapcraft's build-time variables are allowed in command fields.
+
+        Snapcraft expands these references before the command reaches snapd, so
+        their braces must not be rejected here.
+        """
+        data = app_yaml_data(**{key: value})
+        proj = Project.unmarshal(data)
+
+        assert proj.apps is not None
+        assert getattr(proj.apps["app1"], key) == value
+
+    @pytest.mark.parametrize(
+        "key",
+        [
+            "command",
+            "stop_command",
+            "post_stop_command",
+            "reload_command",
+            "bus_name",
+        ],
+    )
+    @pytest.mark.parametrize(
+        "value",
+        [
             pytest.param(
                 "bin/mkbird --chirps=5",
                 id="has_bad_char",
             ),
             pytest.param('mkbird --chirps=1337 --name="81U3J@Y"', id="many_bad"),
+            pytest.param("bin/mkbird{5}", id="braces_without_variable"),
+            pytest.param("bin/${}", id="braces_empty_variable"),
+            pytest.param("bin/${SNAPCRAFT PROJECT NAME}", id="braces_invalid_variable"),
+            pytest.param("${SNAP}/bin/mkbird", id="braces_runtime_variable"),
+            pytest.param("bin/${HOME}", id="braces_other_variable"),
         ],
     )
     def test_app_command_lexicon_bad(self, app_yaml_data, key: str, value: str):
@@ -2336,15 +2433,26 @@ class TestArchitecture:
 
         assert not arch_triplet
 
-    def test_architectures_not_allowed(self, project_yaml_data):
+    @pytest.mark.parametrize(
+        ("kwargs", "effective_base"),
+        [
+            ({"base": "core24"}, "core24"),
+            ({"base": "core26"}, "core26"),
+            ({"base": "bare", "build_base": "core24"}, "core24"),
+            ({"base": "core26", "build-base": "devel"}, "core26"),
+        ],
+    )
+    def test_architectures_not_allowed(self, project_yaml_data, kwargs, effective_base):
         """'architectures' key is not allowed if base is not core22."""
         error = (
-            "'architectures' key is not supported for base 'core24'. "
+            f"'architectures' key is not supported for base {effective_base!r}. "
             "Use 'platforms' key instead."
         )
 
         with pytest.raises(pydantic.ValidationError, match=error):
-            Project.unmarshal(project_yaml_data(**CORE24_DATA, architectures=["amd64"]))
+            Project.unmarshal(
+                project_yaml_data(**kwargs, grade="devel", architectures=["amd64"])
+            )
 
     @pytest.mark.parametrize(
         ("data", "expected"),

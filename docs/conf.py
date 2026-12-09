@@ -104,7 +104,7 @@ slug = "docs/snapcraft"
 #########################
 
 # Use RTD canonical URL to ensure duplicate pages have a specific canonical URL
-html_baseurl = f"{ogp_site_url}/{release}/"
+html_baseurl = f"{ogp_site_url}/latest/" if release == "dev" else f"{ogp_site_url}/{major}/"
 
 # sphinx-sitemap uses html_baseurl to generate the full URL for each page:
 sitemap_url_scheme = "{link}"
@@ -148,7 +148,12 @@ rediraffe_dir_only = True
 ############################
 
 # This description is included in llms.txt to provide some initial context for your
-# product docs.
+# product docs. Prefer reusing the first sentence of your home page (docs/index.rst)
+# here, so the description stays in sync with the home page.
+# If your home page does not have a sentence that works as a description yet, you can
+# write one in the form "This is the documentation for <product name>, <summary>".
+# Do not maintain a second, hand-authored description alongside the home page:
+# it will drift from the home page over time.
 llms_txt_description = textwrap.dedent(
     """\
     This is the documentation for Snapcraft, the tool for packaging software into the
@@ -274,11 +279,6 @@ exclude_patterns = [
     "README.md",  # Docs README
 ]
 
-git_exclude_patterns = [
-    "common/craft-parts/**",
-    "common/craft-application/**",
-]
-
 # Adds custom CSS files, located remotely or in 'html_static_path'.
 html_css_files = [
     "css/cookie-banner.css",
@@ -343,6 +343,13 @@ intersphinx_mapping = {
 # Block Intersphinx from looking up external sources with internal references. In other
 # words, only :external+<project>... will search in other projects.
 intersphinx_disabled_reftypes = ["std:*"]
+
+# Exclude externally included docs from git-last-updated checks.
+# Applications and libraries should fill these in based on which common items they use.
+git_exclude_patterns = [
+    "common/craft-parts/**",
+    "common/craft-application/**",
+]
 
 
 ##############################

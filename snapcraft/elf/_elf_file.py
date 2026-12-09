@@ -36,10 +36,8 @@ _ElfArchitectureTuple = tuple[str, str, str]
 _SonameCacheDict = dict[tuple[_ElfArchitectureTuple, str], Path]
 
 _DEBUG_INFO = ".debug_info"
-_DYNAMIC = ".dynamic"
 _GNU_VERSION_D = ".gnu.version_d"
 _GNU_VERSION_R = ".gnu.version_r"
-_INTERP = ".interp"
 
 
 class _NeededLibrary:
@@ -216,6 +214,13 @@ class ElfFile:
         except (UnicodeDecodeError, AttributeError, ConstructError) as exception:
             emit.debug(f"Extracting ELF attributes exception: {str(exception)}")
             raise errors.CorruptedElfFile(path, exception)
+        except AssertionError as exception:
+            # pyelftools asserts when a dynamic section has no string table, as in
+            # Guile ``.go`` files. The assertion has no message, so add one.
+            emit.debug(f"Extracting ELF attributes exception: {exception!r}")
+            raise errors.CorruptedElfFile(
+                path, ValueError("dynamic section has no string table")
+            )
 
     @classmethod
     def is_elf(cls, path: Path) -> bool:
@@ -259,11 +264,11 @@ class ElfFile:
                 for tag in section.iter_tags():
                     if tag.entry.d_tag == "DT_NEEDED":
                         # pyelftools sets .needed dynamically for DT_NEEDED tags.
-                        needed = tag.needed  # ty: ignore[unresolved-attribute]
+                        needed = tag.needed  # ty: ignore[missing-attribute]
                         self.needed[needed] = _NeededLibrary(name=needed)
                     elif tag.entry.d_tag == "DT_SONAME":
                         # pyelftools sets .soname dynamically for DT_SONAME tags.
-                        self.soname = tag.soname  # ty: ignore[unresolved-attribute]
+                        self.soname = tag.soname  # ty: ignore[missing-attribute]
 
             for segment in elf_file.iter_segments():
                 if segment["p_type"] == "PT_GNU_STACK":

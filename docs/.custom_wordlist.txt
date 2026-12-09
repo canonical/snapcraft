@@ -42,6 +42,7 @@ cryptographically
 ctypes?
 DBus
 defconfigs
+dev
 devmode
 distros?
 Dockerfiles?
@@ -52,6 +53,7 @@ drwxr-xr-x
 drwxrwxrwx
 emacs
 enablement
+execstack
 FIGlet
 Filesets?
 filetrees?
@@ -97,6 +99,8 @@ kconfig
 kdefconfig
 kahle
 keyrings
+Keysmith
+Kvantum
 landscape
 lang
 lastmod
@@ -107,6 +111,7 @@ lcm
 libc
 libc
 libcurl
+libdrm
 libproxy
 linter('?s)?
 liquidctl
@@ -158,11 +163,13 @@ ramdisk
 Read the Docs
 ramdisks
 readthedocs
+recursing
 redeclare
 repos?
 reStructuredText
 retrigger(ing)?
 Rockcraft
+rollout
 rosdep
 rst
 runtimes?
@@ -172,6 +179,7 @@ SCons
 scriptlets?
 SDKs?
 sed
+serde
 sequenceDiagram
 sitecustomize
 sitemapindex
@@ -185,6 +193,7 @@ Spread
 spread_test_example
 Starbase
 Starcraft
+startswith
 stderr
 stdin
 stdout
