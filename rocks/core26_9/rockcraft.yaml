@@ -21,37 +21,9 @@ platforms:
   arm64:
 
 parts:
-  libgit2:
-    # Ubuntu@26.04 uses Python 3.14, which lacks wheels for pygit2 1.18.
-    # We build this version of libgit2 (1.9.x), such that it's available when pygit2 is built from source.
-    source: https://github.com/libgit2/libgit2/archive/refs/tags/v1.9.1.tar.gz
-    source-checksum: sha256/14cab3014b2b7ad75970ff4548e83615f74d719afe00aa479b4a889c1e13fc00
-    plugin: cmake
-    cmake-parameters:
-      - -DCMAKE_INSTALL_PREFIX=/usr
-      # Staging libgit2 in usr/lib/<arch>/ will cause the overlay squash to fail during the prime step (craft-parts#1825).
-      # Pygit2 links against this custom directory with LDFLAGS.
-      - -DCMAKE_INSTALL_LIBDIR=/usr/lib/snapcraft/libgit2
-      - -DCMAKE_BUILD_TYPE=RelWithDebInfo
-      - -DBUILD_TESTS=OFF
-    build-attributes:
-      - enable-patchelf
-      - disable-usrmerge
-    build-packages:
-      - cmake
-      - pkg-config
-      - libssl-dev
-    stage:
-      # Not needed to build pygit2
-      - -usr/lib/snapcraft/libgit2/pkgconfig
-      - -usr/lib/snapcraft/libgit2/cmake
-    prime:
-      - -usr/include
-
   snapcraft:
     # The uv plugin can't be used until https://github.com/canonical/rockcraft/issues/889 is resolved.
     plugin: python
-    after: [libgit2]
     # Build the Snapcraft source that lives in this repository.
     source: ../..
     python-requirements:
@@ -67,12 +39,6 @@ parts:
       - -usr/lib/python3.*/sitecustomize.py
     build-snaps:
       - astral-uv
-    build-packages:
-      # Headers needed to compile pygit2.
-      - python3.14-dev
-    build-environment:
-      # Point pygit2 to the custom location for libgit2.
-      - LDFLAGS: "-L/root/stage/usr/lib/snapcraft/libgit2 -Wl,-rpath,/usr/lib/snapcraft/libgit2"
     override-build: |
       # The python plugin (v2) rejects interpreters under /usr/bin, so copy
       # the overlay-provided interpreter into the payload for the build.
