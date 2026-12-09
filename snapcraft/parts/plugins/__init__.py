@@ -23,6 +23,7 @@ from .conda_plugin import CondaPlugin
 from .flutter_plugin import FlutterPlugin
 from .initrd_plugin import InitrdPlugin
 from .kernel_plugin import KernelPlugin
+from .pnpm_plugin import PnpmPlugin
 from .poetry_plugin import PoetryPlugin
 from .python_plugin import PythonPlugin
 from .uv_plugin import UvPlugin
@@ -33,6 +34,7 @@ __all__ = [
     "FlutterPlugin",
     "InitrdPlugin",
     "KernelPlugin",
+    "PnpmPlugin",
     "PoetryPlugin",
     "PythonPlugin",
     "get_plugins",

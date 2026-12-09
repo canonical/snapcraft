@@ -26,6 +26,7 @@ from .conda_plugin import CondaPlugin
 from .flutter_plugin import FlutterPlugin
 from .initrd_plugin import InitrdPlugin
 from .kernel_plugin import KernelPlugin
+from .pnpm_plugin import PnpmPlugin
 
 
 def get_plugins(core22: bool) -> dict[str, PluginType]:
@@ -39,6 +40,7 @@ def get_plugins(core22: bool) -> dict[str, PluginType]:
         "flutter": FlutterPlugin,
         "kernel": KernelPlugin,
         "initrd": InitrdPlugin,
+        "pnpm": PnpmPlugin,
     } | python_common.get_python_plugins()
 
     return plugins
