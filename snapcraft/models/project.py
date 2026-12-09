@@ -35,6 +35,7 @@ from craft_application.models.constraints import (
     SingleEntryDict,
     SingleEntryList,
     UniqueList,
+    get_validator_by_regex,
 )
 from craft_application.util import humanize_list
 from craft_cli import emit
@@ -335,6 +336,26 @@ DurationString = Annotated[
     pydantic.BeforeValidator(_validate_duration_string),
 ]
 
+# Accepts what `appstreamcli validate` passes for desktop-application IDs: 3+ segments,
+# lowercase first two segments, hyphens only in the last segment. Leading digits are
+# only an info hint there, so they're allowed. Empty segments are rejected, though
+# appstreamcli doesn't check them.
+COMMON_ID_REGEX = r"^[a-z0-9][a-z0-9_]*\.[a-z0-9_]+(\.[A-Za-z0-9_]+)*\.[A-Za-z0-9_-]+$"
+MESSAGE_INVALID_COMMON_ID = (
+    "invalid common-id: Common IDs must be reverse DNS names with at least three "
+    "segments, such as 'org.example.app'. They can only use ASCII letters, numbers, "
+    "periods, underscores, and hyphens. The first two segments must be lowercase, and "
+    "hyphens are only allowed in the last segment."
+)
+
+CommonId = Annotated[
+    str,
+    pydantic.Field(pattern=COMMON_ID_REGEX),
+    pydantic.BeforeValidator(
+        get_validator_by_regex(re.compile(COMMON_ID_REGEX), MESSAGE_INVALID_COMMON_ID)
+    ),
+]
+
 
 class Socket(models.CraftBaseModel):
     """Snapcraft app socket definition."""
@@ -475,15 +496,17 @@ class App(models.CraftBaseModel):
     entry.
     """
 
-    common_id: str | None = pydantic.Field(
+    common_id: CommonId | None = pydantic.Field(
         default=None,
-        description="The identifier to a desktop ID within an external appstream file.",
+        description="The app's identifier in its AppStream metadata.",
         examples=["org.canonical.foo", "org.kde.ghostwriter", "io.github.user.project"],
     )
-    """The unique identifier for a project.
+    """The app's identifier in its AppStream metadata.
 
-    The common-id must be in reverse DNS format and consist only of alphanumeric characters and the
-    following special characters: ``., _, -``.
+    The common-id must be in reverse DNS format with at least three segments, and
+    consist only of alphanumeric characters and the following special characters:
+    ``.``, ``_``, ``-``. The first two segments must be lowercase, and hyphens are only
+    allowed in the last segment.
 
     See :ref:`how-to-configure-package-information` and the `Appstream specification
     <https://www.freedesktop.org/software/appstream/docs/sect-Metadata-Application.html#tag-id-desktopapp>`_ for more information.
@@ -1051,20 +1074,6 @@ class App(models.CraftBaseModel):
                 f"Valid extensions are {valid_extensions!r}."
             )
         return extensions
-
-    @pydantic.field_validator("common_id")
-    @classmethod
-    def _validate_common_id(cls, common_id: str) -> str:
-        common_id_re = re.compile(r"^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$")
-        if not common_id_re.match(common_id):
-            raise ValueError(
-                f"{common_id!r} is not a valid common id. Common IDs must be"
-                " reverse DNS ids. Checkout the freedesktop specs for more info"
-                " https://www.freedesktop.org/software/appstream/docs/"
-                "sect-Metadata-Application.html#tag-id-desktopapp"
-            )
-
-        return common_id
 
     @pydantic.field_validator("success_exit_status")
     @classmethod
