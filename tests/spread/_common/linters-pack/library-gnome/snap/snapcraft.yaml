@@ -1,0 +1,66 @@
+name: linter-test
+adopt-info: gnome-calculator
+summary: GNOME Calculator
+description: |
+  GNOME Calculator is an application that solves mathematical equations.
+  Though it at first appears to be a simple calculator with only basic
+  arithmetic operations, you can switch into Advanced, Financial, or
+  Programming mode to find a surprising set of capabilities.
+
+  The Advanced calculator supports many operations, including:
+  logarithms, factorials, trigonometric and hyperbolic functions,
+  modulus division, complex numbers, random number generation, prime
+  factorization and unit conversions.
+
+  Financial mode supports several computations, including periodic interest
+  rate, present and future value, double declining and straight line
+  depreciation, and many others.
+
+  Programming mode supports conversion between common bases (binary, octal,
+  decimal, and hexadecimal), boolean algebra, one’s and two’s complementation,
+  character to character code conversion, and more.
+
+confinement: strict
+base: core26
+
+slots:
+  # for GtkApplication registration
+  gnome-calculator:
+    interface: dbus
+    bus: session
+    name: org.gnome.Calculator
+
+apps:
+  linter-test:
+    command: usr/bin/gnome-calculator
+    extensions: [gnome]
+    plugs:
+      - gsettings
+      - network
+      - network-status
+    desktop: usr/share/applications/org.gnome.Calculator.desktop
+    common-id: org.gnome.Calculator.desktop
+
+parts:
+  gnome-calculator:
+    source: https://gitlab.gnome.org/GNOME/gnome-calculator.git
+    source-branch: 'gnome-50'
+    plugin: meson
+    meson-parameters:
+      - --prefix=/usr
+      # - -Dvala_args="--vapidir=$CRAFT_STAGE/usr/share/vala/vapi"
+      - -Ddisable-introspection=true
+    build-snaps:
+      - gnome-core26/latest/edge
+    parse-info: [usr/share/metainfo/org.gnome.Calculator.metainfo.xml]
+    build-packages:
+      - blueprint-compiler
+      - libmpc-dev
+      - libmpfr-dev
+    override-pull: |
+      craftctl default
+      craftctl set version=$(git describe --tags --abbrev=10)
+      # valadoc fails, but we don't need it in the snap anyway
+      sed -i.bak -e "s|subdir('doc')||g" $CRAFT_PART_SRC/meson.build
+      # Don't symlink media it leaves dangling symlinks in the snap
+      sed -i.bak -e 's|media: gnome_calculator_help_media|media: gnome_calculator_help_media, symlink_media: false|g' $CRAFT_PART_SRC/help/meson.build

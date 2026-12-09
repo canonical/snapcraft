@@ -8,6 +8,8 @@ confinement: strict
 
 lint:
   ignore:
+    - gpu
+    - metadata
     - unused-library:
       - usr/lib/*/libpng16.so*
     - missing-library:
@@ -30,4 +32,3 @@ parts:
       - libcaca-dev
     override-build:
       gcc -o $CRAFT_PART_INSTALL/linter-test-missing test_missing.c -lcaca
-

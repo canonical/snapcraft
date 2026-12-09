@@ -17,8 +17,10 @@ For guidance on specific extensions, see :ref:`how-to-extensions`.
 .. toctree::
     :hidden:
 
+    dotnet-extensions
     env-injector-extension
     gnome-extension
+    gpu-extension
     kde-neon-extensions
     flutter-extension
     ros-1-extension

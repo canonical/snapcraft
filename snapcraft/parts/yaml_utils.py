@@ -23,8 +23,12 @@ from pathlib import Path
 from typing import Any, TextIO, cast
 
 import craft_application.errors
+import craft_cli
 import yaml
+import yaml.constructor
 import yaml.error
+import yaml.resolver
+from craft_parts import ProjectVar, ProjectVarInfo
 
 from snapcraft import const, errors, utils
 from snapcraft.extensions import apply_extensions
@@ -151,17 +155,15 @@ def load(filestream: TextIO) -> dict[str, Any]:
     :returns: A dictionary of the yaml data.
 
     :raises SnapcraftError: if loading didn't succeed.
-    :raises LegacyFallback: if the project's base is a legacy base.
+    :raises MissingBase: if there isn't a base in the project file.
     :raises MaintenanceBase: if the base is not supported.
     """
     build_base = get_base(filestream)
 
     if build_base is None:
-        raise errors.LegacyFallback("no base defined")
+        raise errors.MissingBase()
     if build_base in const.ESM_BASES:
         raise errors.MaintenanceBase(build_base)
-    if build_base in const.LEGACY_BASES:
-        raise errors.LegacyFallback(f"base is {build_base}")
 
     filestream.seek(0)
 
@@ -205,7 +207,7 @@ def apply_yaml(
         )
 
     if any(
-        b.startswith("core20") or b.startswith("core22")
+        b.startswith("core22")
         for b in (
             yaml_data.get("base", ""),
             yaml_data.get("build-base", ""),
@@ -286,6 +288,8 @@ def process_yaml(project_file: Path) -> dict[str, Any]:
     :param project_file: Path to project.
 
     :raises SnapcraftError: if the project yaml file cannot be loaded.
+    :raises MissingBase: if there isn't a base in the project file.
+    :raises MaintenanceBase: if the base is not supported.
 
     :return: The processed YAML data.
     """
@@ -300,3 +304,37 @@ def process_yaml(project_file: Path) -> dict[str, Any]:
         raise errors.SnapcraftError(cast(str, msg)) from err
 
     return yaml_data
+
+
+def create_project_vars(project: dict[str, Any]) -> ProjectVarInfo:
+    """Create project variables for the version, grade, and each component's version.
+
+    :param project: The project data.
+
+    :returns: The project variables.
+    """
+    # always create project vars for the top-level version and grade
+    project_vars: dict[str, Any] = {
+        "version": ProjectVar(
+            value=project.get("version"),
+            part_name=project.get("adopt-info"),
+        ).marshal(),
+        "grade": ProjectVar(
+            value=project.get("grade"),
+            part_name=project.get("adopt-info"),
+        ).marshal(),
+    }
+
+    # if components are defined, create a project var for each component's version
+    # (which are different than the top-level version)
+    if components := project.get("components"):
+        project_vars["components"] = {}
+        for name, component in components.items():
+            project_vars["components"][name] = {}
+            project_vars["components"][name]["version"] = ProjectVar(
+                value=component.get("version"),
+                part_name=component.get("adopt-info"),
+            ).marshal()
+
+    craft_cli.emit.debug(f"Created project variables {project_vars}.")
+    return ProjectVarInfo.unmarshal(project_vars)

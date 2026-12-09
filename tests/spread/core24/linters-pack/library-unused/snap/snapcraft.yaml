@@ -6,6 +6,11 @@ description: spread test
 
 confinement: strict
 
+lint:
+  ignore:
+    - gpu
+    - metadata
+
 parts:
   my-part:
     plugin: nil

@@ -106,6 +106,42 @@ class TestAppstreamData:
         assert appstream.extract(file_name, workdir=".") == expected
 
 
+@pytest.mark.parametrize(
+    ("link", "expect", "debug_messages"),
+    [
+        pytest.param(
+            "contact@example.com",
+            True,
+            ["'contact@example.com' is a valid email."],
+            id="valid-email",
+        ),
+        pytest.param(
+            "https://example.com",
+            True,
+            ["'https://example.com' is a valid URL."],
+            id="valid-url",
+        ),
+        pytest.param(
+            "ftp://example.com",
+            True,
+            [
+                "'ftp://example.com' should be an 'http://' or 'https://' address "
+                "or an email.",
+                "'ftp://example.com' is a valid URL.",
+            ],
+            id="non-http-uri",
+        ),
+        pytest.param("file://invalid.file.link", False, [], id="ignore-file-uri"),
+        pytest.param("not a link", False, [], id="not-a-link"),
+    ],
+)
+def test_is_valid_link(emitter, link, expect, debug_messages):
+    assert appstream._is_valid_link(link) is expect
+
+    for message in debug_messages:
+        emitter.assert_debug(message)
+
+
 # See LP #1814898 for a description of possible fallbacks
 @pytest.mark.usefixtures("new_dir")
 class TestAppstreamIcons:
@@ -244,7 +280,7 @@ class TestAppstreamContent:
     """Check variations of the Appstream file content."""
 
     def test_appstream_with_ul(self):
-        file_name = "snapcraft_legacy.appdata.xml"
+        file_name = "test-snap.appdata.xml"
         content = textwrap.dedent(
             """\
             <?xml version="1.0" encoding="utf-8"?>
@@ -292,7 +328,7 @@ class TestAppstreamContent:
         )
 
     def test_appstream_with_ol(self):
-        file_name = "snapcraft_legacy.appdata.xml"
+        file_name = "test-snap.appdata.xml"
         content = textwrap.dedent(
             """\
             <?xml version="1.0" encoding="utf-8"?>
@@ -340,7 +376,7 @@ class TestAppstreamContent:
         )
 
     def test_appstream_with_ul_in_p(self):
-        file_name = "snapcraft_legacy.appdata.xml"
+        file_name = "test-snap.appdata.xml"
 
         content = textwrap.dedent(
             """\
@@ -782,6 +818,7 @@ class TestAppstreamContent:
               <url type="homepage">bad_invalid_mail</url>
               <url type="homepage">https://hello.com</url>
               <url type="vcs-browser">file://invalid.file.link</url>
+              <url type="vcs-browser">file:///tmp/x</url>
               <url type="vcs-browser">http://missing-dot-com</url>
               <url type="bugtracker">https://github.com/alainm23/planify/issues</url>
               <url type="bugtracker">https:/missing-slash.com</url>
@@ -802,7 +839,7 @@ class TestAppstreamContent:
         assert metadata.issues == ["https://github.com/alainm23/planify/issues"]
 
     def test_appstream_parse_error(self):
-        file_name = "snapcraft_legacy.appdata.xml"
+        file_name = "test-snap.appdata.xml"
         content = textwrap.dedent(
             """\
             <?xml version="1.0" encoding="utf-8"?>
@@ -827,16 +864,16 @@ class TestAppstreamContent:
             appstream.extract(file_name, workdir=".")
 
         assert str(raised.value) == (
-            "Error extracting metadata from './snapcraft_legacy.appdata.xml': "
+            "Error extracting metadata from './test-snap.appdata.xml': "
             "Opening and ending tag mismatch: provides line 11 and component, "
-            "line 13, column 13 (snapcraft_legacy.appdata.xml, line 13)"
+            "line 13, column 13 (test-snap.appdata.xml, line 13)"
         )
 
     def test_appstream_parse_os_error(self):
-        file_name = "snapcraft_legacy.appdata.xml"
+        file_name = "test-snap.appdata.xml"
         assert not Path(file_name).is_file()
 
-        error = "Error reading file './snapcraft_legacy.appdata.xml': failed to load"
+        error = "Error reading file './test-snap.appdata.xml': failed to load"
         with pytest.raises(errors.SnapcraftError, match=error):
             appstream.extract(file_name, workdir=".")
 

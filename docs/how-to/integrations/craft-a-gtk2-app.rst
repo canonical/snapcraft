@@ -15,7 +15,7 @@ Example Arduino IDE project file
 The following code comprises the project file of a GTK2 app, the legacy `Arduino IDE
 <https://github.com/arduino/Arduino>`_.
 
-.. collapse:: Arduino IDE project file
+.. dropdown:: Arduino IDE project file
 
     .. literalinclude:: ../code/integrations/example-gtk2-recipe.yaml
         :caption: snapcraft.yaml
@@ -34,7 +34,7 @@ Add an app that uses GNOME
 
 Apps that use GTK2 and GNOME as runtime libraries require a special script. It
 brings in the runtime environment and dependencies so that all desktop
-functionality is correctly initialised.
+functionality is correctly initialized.
 
 To add a GTK2 app:
 
@@ -57,7 +57,7 @@ Add a part written for GTK2
     :end-at: - libibus-1.0-5
 
 GTK2 parts don't require a special plugin. Instead, the snap itself requires a
-special ``desktop-gtk2`` part which containas the GTK2 runtime libraries, and
+special ``desktop-gtk2`` part which contains the GTK2 runtime libraries, and
 the ``desktop-launch`` script that launches the app. This part is copied from
 the `Snapcraft Desktop Helpers
 <https://github.com/ubuntu/snapcraft-desktop-helpers>`_ repository.

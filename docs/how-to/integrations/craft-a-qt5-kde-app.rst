@@ -14,7 +14,7 @@ Example project file for KCalc
 The following code comprises the project file of a Qt5 KDE app, `KCalc
 <https://github.com/KDE/kcalc>`_. This project is the calculator of KDE Gear.
 
-.. collapse:: KCalc project file
+.. dropdown:: KCalc project file
 
     .. literalinclude:: ../code/integrations/example-qt5-kde-recipe.yaml
         :caption: snapcraft.yaml
@@ -33,7 +33,7 @@ Add an app that uses KDE
 
 Apps that use KDE runtime libraries require the :ref:`KDE neon extension
 <reference-kde-neon-extensions>`. The extension configures the runtime environment of
-the app so that all desktop functionality is correctly initialised. As desktop
+the app so that all desktop functionality is correctly initialized. As desktop
 environment apps, they also need special configuration for AppStream and ``.desktop``
 file compatibility.
 

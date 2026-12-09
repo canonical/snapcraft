@@ -12,7 +12,9 @@ confinement: strict
 
 lint:
   ignore:
+    - gpu
     - library
+    - metadata
 
 parts:
   my-part:

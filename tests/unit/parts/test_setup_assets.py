@@ -25,11 +25,11 @@ import pytest
 from snapcraft import errors, models
 from snapcraft.parts import setup_assets as parts_setup_assets
 from snapcraft.parts.setup_assets import (
-    _create_hook_wrappers,
     _ensure_hook,
     _ensure_hook_executable,
     _validate_command_chain,
     _write_hook_wrapper,
+    create_hook_wrappers,
     setup_assets,
 )
 
@@ -111,6 +111,30 @@ def test_gadget(yaml_data, gadget_yaml_file, new_dir):
     assert gadget_path.is_file()
 
 
+def test_gadget_core24_not_copied(yaml_data, gadget_yaml_file, new_dir):
+    project = models.Project.unmarshal(
+        yaml_data(
+            {
+                "type": "gadget",
+                "base": "core24",
+                "build-base": "core24",
+                "version": "1.0",
+                "summary": "summary",
+                "description": "description",
+            }
+        )
+    )
+
+    setup_assets(
+        project,
+        assets_dir=Path("snap"),
+        project_dir=Path.cwd(),
+        prime_dirs={None: Path("prime")},
+    )
+
+    assert not Path("prime/meta/gadget.yaml").exists()
+
+
 def test_gadget_missing(yaml_data, new_dir):
     project = models.Project.unmarshal(
         yaml_data(
@@ -144,6 +168,7 @@ def test_kernel(yaml_data, kernel_yaml_file, new_dir):
             "summary": "summary",
             "description": "description",
             "parts": {},
+            "build-base": "core22",
         }
     )
 
@@ -159,6 +184,30 @@ def test_kernel(yaml_data, kernel_yaml_file, new_dir):
     assert kernel_path.is_file()
 
 
+def test_kernel_core24_not_copied(yaml_data, kernel_yaml_file, new_dir):
+    project = models.Project.unmarshal(
+        {
+            "name": "custom-kernel",
+            "type": "kernel",
+            "confinement": "strict",
+            "version": "1.0",
+            "summary": "summary",
+            "description": "description",
+            "parts": {},
+            "build-base": "core24",
+        }
+    )
+
+    setup_assets(
+        project,
+        assets_dir=Path("snap"),
+        project_dir=Path.cwd(),
+        prime_dirs={None: Path("prime")},
+    )
+
+    assert not Path("prime/meta/kernel.yaml").exists()
+
+
 def test_kernel_missing(yaml_data, new_dir):
     project = models.Project.unmarshal(
         {
@@ -169,6 +218,7 @@ def test_kernel_missing(yaml_data, new_dir):
             "summary": "summary",
             "description": "description",
             "parts": {},
+            "build-base": "core22",
         }
     )
 
@@ -603,7 +653,7 @@ def test_create_hook_wrappers(new_dir):
         hook.write_text("#!/bin/true\n")
         hook.chmod(0o644)
 
-    _create_hook_wrappers(new_dir)
+    create_hook_wrappers(new_dir)
 
     # verify prime/meta/hooks directory was created
     hooks_meta_dir = new_dir / "meta" / "hooks"
@@ -640,3 +690,34 @@ def test_write_hook_wrapper(new_dir):
         hook_wrapper.read_text()
         == f'#!/bin/sh\nexec "$SNAP/snap/hooks/{hook_name}" "$@"\n'
     )
+
+
+@pytest.mark.parametrize("desktop", ["meta/gui/app.desktop", "snap/gui/app.desktop"])
+def test_resolve_mediated_desktop_source_prefers_project_gui(desktop, tmp_path):
+    """The project's gui asset wins over a desktop file a part put in prime."""
+    assets_dir = tmp_path / "snap"
+    prime_dir = tmp_path / "prime"
+    (assets_dir / "gui").mkdir(parents=True)
+    (assets_dir / "gui" / "app.desktop").touch()
+    (prime_dir / desktop).parent.mkdir(parents=True)
+    (prime_dir / desktop).touch()
+
+    source = parts_setup_assets._resolve_mediated_desktop_source(
+        desktop, assets_dir=assets_dir, prime_dir=prime_dir
+    )
+
+    assert source == assets_dir / "gui" / "app.desktop"
+
+
+def test_resolve_mediated_desktop_source_stays_in_gui_dir(tmp_path):
+    """A path that leaves the gui directory isn't mapped to the project assets."""
+    assets_dir = tmp_path / "snap"
+    prime_dir = tmp_path / "prime"
+    (assets_dir / "gui").mkdir(parents=True)
+    (tmp_path / "outside.desktop").touch()
+
+    source = parts_setup_assets._resolve_mediated_desktop_source(
+        "meta/gui/../../outside.desktop", assets_dir=assets_dir, prime_dir=prime_dir
+    )
+
+    assert source == assets_dir / "meta/gui/../../outside.desktop"

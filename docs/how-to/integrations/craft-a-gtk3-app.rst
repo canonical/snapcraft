@@ -15,7 +15,7 @@ Example foliate project file
 The following code comprises the project file of a GTK3 app, `foliate
 <https://github.com/johnfactotum/foliate>`_. This project is an e-book reader.
 
-.. collapse:: foliate project file
+.. dropdown:: foliate project file
 
     .. literalinclude:: ../code/integrations/example-gtk3-recipe.yaml
         :caption: snapcraft.yaml
@@ -34,7 +34,7 @@ Add an app that uses GNOME
 
 Apps that use GTK3 and GNOME as runtime libraries require the
 :ref:`reference-gnome-extension`. The extension configures the runtime environment of
-the app so that all desktop functionality is correctly initialised. As desktop
+the app so that all desktop functionality is correctly initialized. As desktop
 environment apps, they also need special configuration for AppStream and ``.desktop``
 file compatibility.
 

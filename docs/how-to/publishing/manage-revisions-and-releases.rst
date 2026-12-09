@@ -60,7 +60,7 @@ Publish a branch
 
 Publishing a :ref:`branch <reference-channels-branch>` is similar process, but you must
 provide a full channel name, meaning it must include the track, risk, and the new branch
-name. A branch name can't contain undercores (_) or forward slashes (/).
+name. A branch name can't contain underscores (_) or forward slashes (/).
 
 As with regular publication, you can publish after uploading the revision:
 
@@ -96,7 +96,7 @@ You can promote a published revision to another channel with:
     snapcraft release <snap-name> <revision> <new-channel>
 
 Replace ``<revision>`` with the revision's unique number. You can obtain a revision
-number with the ``snapcraft list-revisions`` command.
+number with the ``snapcraft revisions`` command.
 
 For example, if you were the Firefox maintainer and wanted to make an edge revision
 generally available on the stable channel, you'd run:
@@ -133,6 +133,22 @@ The revision would release to 30% of devices that installed the snap on the stab
 channel, chosen at random. Roughly one out of three devices will apply the update when
 they next refresh the snap.
 
+
+Pause the release
+~~~~~~~~~~~~~~~~~
+
+An active progressive release can be paused:
+
+.. code-block:: bash
+
+    snapcraft release <snap-name> 356 stable --pause
+
+To resume a paused release, re-release the revision with ``--progressive`` and a
+percentage equal to or greater than the current one:
+
+.. code-block:: bash
+
+    snapcraft release <snap-name> 356 stable --progressive 30
 
 Close the release
 ~~~~~~~~~~~~~~~~~

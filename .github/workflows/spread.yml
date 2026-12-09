@@ -1,39 +1,63 @@
-name: Spread Tests
+name: Spread tests for source
 
-on: [pull_request]
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - "hotfix/**"
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      source-files: ${{ steps.filter.outputs.source-files }}
 
     steps:
       - name: Checkout snapcraft
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
+      - name: Check which files changed
+        id: filter
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          # Combine multiple negation checks into a union (¬A ∧ ¬B ∧ ¬C), because individual entries are checked independently (A ∨ B ∨ C).
+          # If we ever need to filter only for docs, glob 'docs/**/*' and '**/*.md'
+          filters: |
+            source-files:
+              - '!({docs/**,*.md,**/*.md,.readthedocs.yaml})'
+
       # speed up build times by using wheels, when available
       - name: Use wheels
+        if: steps.filter.outputs.source-files == 'true'
         run: |
-          yq eval 'del(.parts.snapcraft.build-environment[] | select(.PIP_NO_BINARY == ":all:"))' -i snap/snapcraft.yaml
+          yq eval 'del(.parts.snapcraft.build-environment[] | select(.UV_NO_BINARY == "true"))' -i snap/snapcraft.yaml
 
       - name: Build snapcraft snap
         id: build-snapcraft
-        uses: canonical/action-build@v1
+        uses: canonical/craft-actions/snapcraft/pack@e7516b4ca506445c62f75062dc688cc54640e6b4 # v1.1.1
+        if: steps.filter.outputs.source-files == 'true'
 
       - name: Upload snapcraft snap
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.filter.outputs.source-files == 'true'
         with:
           name: snap
-          path: ${{ steps.build-snapcraft.outputs.snap }}
+          path: ${{ steps.build-snapcraft.outputs.snaps }}
 
       - name: Verify snapcraft snap
+        if: steps.filter.outputs.source-files == 'true'
+        env:
+          SNAPS: ${{ steps.build-snapcraft.outputs.snaps }}
         run: |
-          sudo snap install --dangerous --classic ${{ steps.build-snapcraft.outputs.snap }}
+          sudo snap install --dangerous --classic "$SNAPS"
 
   integration-spread-tests:
-    runs-on: [spread-installed]
+    runs-on: [self-hosted, spread-enabled]
     needs: build
+    if: ${{ needs.build.outputs.source-files == 'true' }}
     strategy:
       # FIXME: enable fail-fast mode once spread can cancel an executing job.
       # Disable fail-fast mode as it doesn't function with spread. It seems
@@ -43,29 +67,56 @@ jobs:
       fail-fast: false
       matrix:
         spread-jobs:
-          - google:ubuntu-20.04-64
-          - google:ubuntu-22.04-64
-          - google:ubuntu-24.04-64
+          - openstack:ubuntu-22.04-64
+          - openstack:ubuntu-24.04-64
+          - openstack:ubuntu-26.04-64
 
     steps:
       - name: Checkout snapcraft
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           submodules: true
 
       - name: Download snapcraft snap
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: snap
           path: tests
 
-      - name: Run spread
+      - name: Check Ubuntu Pro token
+        id: pro-token
+        if: matrix.spread-jobs != 'openstack:ubuntu-22.04-64'
         env:
-          SPREAD_GOOGLE_KEY: ${{ secrets.SPREAD_GOOGLE_KEY }}
-          UA_TOKEN: ${{ secrets.UA_TOKEN }}
+          UBUNTU_PRO_TOKEN: ${{ secrets.UBUNTU_PRO_TOKEN }}
+        run: |
+          if [ -z "$UBUNTU_PRO_TOKEN" ]; then
+            if [ "${{ github.event.pull_request.head.repo.full_name }}" == "canonical/snapcraft" ]; then
+              echo "Error: UBUNTU_PRO_TOKEN is not set."
+              exit 1
+            else
+              echo "Warning: UBUNTU_PRO_TOKEN is not set. Skipping Pro tests"
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
+      - name: Run Ubuntu Pro spread tests
+        if: matrix.spread-jobs != 'openstack:ubuntu-22.04-64' && steps.pro-token.outputs.skip != 'true'
+        uses: canonical/starflow/run-spread@main
+        env:
+          UBUNTU_PRO_TOKEN: ${{ secrets.UBUNTU_PRO_TOKEN }}
+        with:
+          args: ${{ matrix.spread-jobs }}:tests/spread/pro/
+          junit-name: pro-${{ matrix.spread-jobs }}
+
+      - name: Run spread
+        uses: canonical/starflow/run-spread@main
+        env:
+          UBUNTU_PRO_TOKEN: ${{ secrets.UBUNTU_PRO_TOKEN }}
           RUN_UA_TESTS: ${{ ! github.event.pull_request.head.repo.fork }}
-        run: spread ${{ matrix.spread-jobs }}
+        with:
+          args: ${{ matrix.spread-jobs }}
+          junit-name: ${{ matrix.spread-jobs }}
 
       - name: Discard spread workers
         if: always()
@@ -76,8 +127,9 @@ jobs:
           done
 
   integration-spread-tests-store:
-    runs-on: [spread-installed]
+    runs-on: [self-hosted, spread-enabled]
     needs: build
+    if: ${{ needs.build.outputs.source-files == 'true' }}
     strategy:
       # FIXME: enable fail-fast mode once spread can cancel an executing job.
       # Disable fail-fast mode as it doesn't function with spread. It seems
@@ -93,35 +145,36 @@ jobs:
           # Secrets cannot be used in conditionals, so this is our dance:
           # https://github.com/actions/runner/issues/520
           if [[ -n "${{ secrets.SNAPCRAFT_STORE_CREDENTIALS_STAGING }}" ]]; then
-            echo RUN=true >> $GITHUB_OUTPUT
+            echo RUN=true >> "$GITHUB_OUTPUT"
           else
-            echo RUN= >> $GITHUB_OUTPUT
+            echo RUN= >> "$GITHUB_OUTPUT"
           fi
 
       - if: steps.decisions.outputs.RUN == 'true'
         name: Checkout snapcraft
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           submodules: true
 
       - if: steps.decisions.outputs.RUN == 'true'
         name: Download snapcraft snap
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: snap
           path: tests
 
       - if: steps.decisions.outputs.RUN == 'true'
         name: Run spread
+        uses: canonical/starflow/run-spread@main
         env:
-          SPREAD_GOOGLE_KEY: ${{ secrets.SPREAD_GOOGLE_KEY }}
           SNAPCRAFT_ASSERTION_KEY: "${{ secrets.SNAPCRAFT_ASSERTION_KEY }}"
           SNAPCRAFT_STORE_CREDENTIALS_STAGING: "${{ secrets.SNAPCRAFT_STORE_CREDENTIALS_STAGING }}"
           SNAPCRAFT_STORE_CREDENTIALS_STAGING_CANDID: "${{ secrets.SNAPCRAFT_STORE_CREDENTIALS_STAGING_CANDID }}"
           SNAPCRAFT_STORE_CREDENTIALS_STAGING_LEGACY: "${{ secrets.SNAPCRAFT_STORE_CREDENTIALS_STAGING_LEGACY }}"
-        run: |
-          spread google:ubuntu-22.04-64:tests/spread/store/
+        with:
+          args: openstack:ubuntu-22.04-64:tests/spread/store/
+          junit-name: store
 
       - name: Discard spread workers
         if: always()
