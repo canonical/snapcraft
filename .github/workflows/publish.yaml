@@ -2,6 +2,11 @@ name: CI
 
 on:
   pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - "*.md"
+      - ".readthedocs.yaml"
   push:
     branches:
       - "feature/**"
@@ -23,30 +28,32 @@ jobs:
           # Secrets cannot be used in conditionals, so this is our dance:
           # https://github.com/actions/runner/issues/520
           if [[ -n "${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}" ]]; then
-            echo PUBLISH=true >> $GITHUB_OUTPUT
+            echo PUBLISH=true >> "$GITHUB_OUTPUT"
           else
-            echo PUBLISH= >> $GITHUB_OUTPUT
+            echo PUBLISH= >> "$GITHUB_OUTPUT"
           fi
 
       - if: steps.decisions.outputs.PUBLISH == 'true'
         name: Checkout Snapcraft
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           # Fetch all of history so Snapcraft can determine its own version from git.
           fetch-depth: 0
 
       - if: steps.decisions.outputs.PUBLISH == 'true'
-        uses: canonical/action-build@v1
+        uses: canonical/craft-actions/snapcraft/pack@e7516b4ca506445c62f75062dc688cc54640e6b4 # v1.1.1
         name: Build Snapcraft Snap
         id: build
         with:
-          snapcraft-channel: latest/candidate
+          channel: latest/candidate
 
       - if: steps.decisions.outputs.PUBLISH == 'true'
         name: Verify Snapcraft Snap
+        env:
+          SNAPS: ${{ steps.build.outputs.snaps }}
         run: |
           # Make sure it is installable.
-          sudo snap install --dangerous --classic ${{ steps.build.outputs.snap }}
+          sudo snap install --dangerous --classic "$SNAPS"
 
       - name: Get branch name
         id: vars
@@ -55,7 +62,8 @@ jobs:
           then
             echo "branch=pr-${{ github.event.number }}" >> "$GITHUB_OUTPUT"
           else
-            branch=$(echo ${GITHUB_REF#refs/*/} | sed -e 's|feature/\(.*\)|\1|')
+            branch="${GITHUB_REF#refs/*/}"
+            branch="${branch#feature/}"
             echo "branch=$branch" >> "$GITHUB_OUTPUT"
           fi
 
@@ -65,5 +73,5 @@ jobs:
         env:
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
         with:
-          snap: ${{ steps.build.outputs.snap }}
+          snap: ${{ steps.build.outputs.snaps }}
           release: edge/${{ steps.vars.outputs.branch }}

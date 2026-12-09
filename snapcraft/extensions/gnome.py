@@ -21,11 +21,16 @@ import functools
 import re
 from typing import Any
 
-from overrides import overrides
+from typing_extensions import override
 
-from .extension import Extension, get_extensions_data_dir, prepend_to_env
+from .extension import get_extensions_data_dir, prepend_to_env
+from .gpu_extension import GPUExtension
 
-_SDK_SNAP = {"core22": "gnome-42-2204-sdk", "core24": "gnome-46-2404-sdk"}
+_SDK_SNAP = {
+    "core22": "gnome-42-2204-sdk",
+    "core24": "gnome-46-2404-sdk",
+    "core26": "gnome-core26-sdk",
+}
 _PLATFORM_TRANSLATION = {"core22": "2204", "core24": "2404"}
 
 
@@ -43,7 +48,7 @@ class GNOMESnaps:
     builtin: bool = True
 
 
-class GNOME(Extension):
+class GNOME(GPUExtension):
     """An extension that eases the creation of snaps that integrate with GNOME.
 
     When used with core22 GNOME 42 will be used.
@@ -62,45 +67,56 @@ class GNOME(Extension):
     For easier desktop integration, it also configures each application
     entry with these additional plugs:
 
-    - desktop (https://snapcraft.io/docs/desktop-interface)
-    - desktop-legacy (https://snapcraft.io/docs/desktop-legacy-interface)
-    - gsettings (https://snapcraft.io/docs/gsettings-interface)
-    - opengl (https://snapcraft.io/docs/opengl-interface)
-    - wayland (https://snapcraft.io/docs/wayland-interface)
-    - x11 (https://snapcraft.io/docs/x11-interface)
+    - desktop (https://snapcraft.io/docs/reference/interfaces/desktop-interface)
+    - desktop-legacy (https://snapcraft.io/docs/reference/interfaces/desktop-legacy-interface)
+    - gsettings (https://snapcraft.io/docs/reference/interfaces/gsettings-interface, for core24 and older)
+    - opengl (https://snapcraft.io/docs/reference/interfaces/opengl-interface)
+    - wayland (https://snapcraft.io/docs/reference/interfaces/wayland-interface)
+    - x11 (https://snapcraft.io/docs/reference/interfaces/x11-interface)
     """
 
     @staticmethod
-    @overrides
+    @override
     def get_supported_bases() -> tuple[str, ...]:
-        return ("core22", "core24")
+        return ("core22", "core24", "core26")
 
     @staticmethod
-    @overrides
+    @override
     def get_supported_confinement() -> tuple[str, ...]:
         return "strict", "devmode"
 
     @staticmethod
-    @overrides
+    @override
     def is_experimental(base: str | None) -> bool:
         return False
 
-    @overrides
+    @override
     def get_app_snippet(self, *, app_name: str) -> dict[str, Any]:
-        command_chain = ["snap/command-chain/desktop-launch"]
-        if self.yaml_data["base"] == "core24":
-            command_chain.insert(0, "snap/command-chain/gpu-2404-wrapper")
-        return {
-            "command-chain": command_chain,
-            "plugs": [
-                "desktop",
-                "desktop-legacy",
-                "gsettings",
-                "opengl",
-                "wayland",
-                "x11",
-            ],
-        }
+        base_str = self.yaml_data["base"]
+        base = int(base_str.removeprefix("core"))
+
+        if base >= 24:
+            snippet = super().get_app_snippet(app_name=app_name)
+        else:
+            snippet = {}
+        snippet["command-chain"] = [
+            *snippet.get("command-chain", []),
+            "snap/command-chain/desktop-launch",
+        ]
+
+        plugs = [
+            "desktop",
+            "desktop-legacy",
+            "opengl",
+            "wayland",
+            "x11",
+        ]
+        if base <= 24:
+            plugs.append("gsettings")
+            plugs.sort()
+
+        snippet["plugs"] = [*snippet.get("plugs", []), *plugs]
+        return snippet
 
     @functools.cached_property
     def gnome_snaps(self) -> GNOMESnaps:
@@ -114,7 +130,9 @@ class GNOME(Extension):
 
         # use the sdk snap if it is defined in any part's build-snaps
         # otherwise, assume it is built into the content snap
-        matcher = re.compile(r"gnome-\d+-" + _PLATFORM_TRANSLATION[base] + r"-sdk.*")
+        matcher = re.compile(
+            r"gnome-(?:\d+-)?" + _PLATFORM_TRANSLATION.get(base, base) + r"-sdk.*"
+        )
         sdk_snap_candidates = [s for s in build_snaps if matcher.match(s)]
         if sdk_snap_candidates:
             sdk_snap = sdk_snap_candidates[0].split("/")[0]
@@ -126,100 +144,113 @@ class GNOME(Extension):
 
         return GNOMESnaps(sdk=sdk_snap, content=content, builtin=builtin)
 
-    @overrides
+    @override
     def get_root_snippet(self) -> dict[str, Any]:
         platform_snap = self.gnome_snaps.content
-        base = self.yaml_data["base"]
+        base_str = self.yaml_data["base"]
+        base = int(base_str.removeprefix("core"))
 
-        match base:
-            case "core22":
-                gpu_plugs = {}
-                gpu_layouts = {
+        snippet: dict[str, Any]
+        if base >= 24:
+            snippet = super().get_root_snippet()
+        else:
+            snippet = {
+                "layout": {
                     "/usr/share/libdrm": {
                         "bind": "$SNAP/gnome-platform/usr/share/libdrm"
                     },
                 }
-            case "core24":
-                gpu_plugs = {
-                    "gpu-2404": {
-                        "interface": "content",
-                        "target": "$SNAP/gpu-2404",
-                        "default-provider": "mesa-2404",
-                    },
-                }
+            }
 
-                gpu_layouts = {
-                    "/usr/share/libdrm": {"bind": "$SNAP/gpu-2404/libdrm"},
-                    "/usr/share/drirc.d": {"symlink": "$SNAP/gpu-2404/drirc.d"},
-                    "/usr/share/X11/XErrorDB": {
-                        "symlink": "$SNAP/gpu-2404/X11/XErrorDB"
-                    },
-                }
-            case _:
-                raise AssertionError(f"Unsupported base: {base}")
+        snippet["assumes"] = ["snapd2.43"]  # for 'snapctl is-connected'
+        snippet["plugs"] = {
+            **snippet.get("plugs", {}),
+            "desktop": {"mount-host-font-cache": False},
+            "gtk-3-themes": {
+                "interface": "content",
+                "target": "$SNAP/data-dir/themes",
+                "default-provider": "gtk-common-themes",
+            },
+            "icon-themes": {
+                "interface": "content",
+                "target": "$SNAP/data-dir/icons",
+                "default-provider": "gtk-common-themes",
+            },
+            "sound-themes": {
+                "interface": "content",
+                "target": "$SNAP/data-dir/sounds",
+                "default-provider": "gtk-common-themes",
+            },
+            platform_snap: {
+                "interface": "content",
+                "target": "$SNAP/gnome-platform",
+                "default-provider": platform_snap,
+            },
+        }
+        snippet["environment"] = {
+            "SNAP_DESKTOP_RUNTIME": "$SNAP/gnome-platform",
+            "GTK_USE_PORTAL": "1",
+        }
+        snippet["hooks"] = {
+            "configure": {
+                "plugs": ["desktop"],
+                "command-chain": ["snap/command-chain/hooks-configure-fonts"],
+            }
+        }
+        snippet["layout"] = {
+            **snippet.get("layout", {}),
+            "/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/webkit2gtk-4.1": {
+                "bind": (
+                    "$SNAP/gnome-platform/usr/lib/"
+                    "$CRAFT_ARCH_TRIPLET_BUILD_FOR/webkit2gtk-4.1"
+                )
+            },
+            "/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/libproxy": {
+                "bind": (
+                    "$SNAP/gnome-platform/usr/lib/"
+                    "$CRAFT_ARCH_TRIPLET_BUILD_FOR/libproxy"
+                )
+            },
+            "/usr/share/xml/iso-codes": {
+                "bind": "$SNAP/gnome-platform/usr/share/xml/iso-codes"
+            },
+        }
 
-        return {
-            "assumes": ["snapd2.43"],  # for 'snapctl is-connected'
-            "plugs": {
-                "desktop": {"mount-host-font-cache": False},
-                "gtk-3-themes": {
-                    "interface": "content",
-                    "target": "$SNAP/data-dir/themes",
-                    "default-provider": "gtk-common-themes",
-                },
-                "icon-themes": {
-                    "interface": "content",
-                    "target": "$SNAP/data-dir/icons",
-                    "default-provider": "gtk-common-themes",
-                },
-                "sound-themes": {
-                    "interface": "content",
-                    "target": "$SNAP/data-dir/sounds",
-                    "default-provider": "gtk-common-themes",
-                },
-                platform_snap: {
-                    "interface": "content",
-                    "target": "$SNAP/gnome-platform",
-                    "default-provider": platform_snap,
-                },
-                **gpu_plugs,
-            },
-            "environment": {
-                "SNAP_DESKTOP_RUNTIME": "$SNAP/gnome-platform",
-                "GTK_USE_PORTAL": "1",
-            },
-            "hooks": {
-                "configure": {
-                    "plugs": ["desktop"],
-                    "command-chain": ["snap/command-chain/hooks-configure-fonts"],
-                }
-            },
-            "layout": {
+        if base <= 22:
+            snippet["layout"] = {
+                **snippet.get("layout", {}),
                 "/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/webkit2gtk-4.0": {
                     "bind": (
                         "$SNAP/gnome-platform/usr/lib/"
                         "$CRAFT_ARCH_TRIPLET_BUILD_FOR/webkit2gtk-4.0"
                     )
                 },
-                "/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/webkit2gtk-4.1": {
+            }
+
+        if base >= 26:
+            snippet["layout"] = {
+                **snippet.get("layout", {}),
+                "/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/webkitgtk-6.0": {
                     "bind": (
                         "$SNAP/gnome-platform/usr/lib/"
-                        "$CRAFT_ARCH_TRIPLET_BUILD_FOR/webkit2gtk-4.1"
+                        "$CRAFT_ARCH_TRIPLET_BUILD_FOR/webkitgtk-6.0"
                     )
                 },
-                "/usr/share/xml/iso-codes": {
-                    "bind": "$SNAP/gnome-platform/usr/share/xml/iso-codes"
+                "/usr/libexec/glycin-loaders": {
+                    "bind": "$SNAP/gnome-platform/usr/libexec/glycin-loaders"
                 },
-                **gpu_layouts,
-            },
-        }
+            }
+        return snippet
 
-    @overrides
+    @override
     def get_part_snippet(self, *, plugin_name: str) -> dict[str, Any]:
         sdk_snap = self.gnome_snaps.sdk
 
         return {
             "build-environment": [
+                {
+                    "SNAPCRAFT_GNOME_SDK": f"/snap/{sdk_snap}/current/",
+                },
                 {
                     "PATH": prepend_to_env(
                         "PATH", [f"/snap/{sdk_snap}/current/usr/bin"]
@@ -320,7 +351,7 @@ class GNOME(Extension):
             ],
         }
 
-    @overrides
+    @override
     def get_parts_snippet(self) -> dict[str, Any]:
         """Get the parts snippet for the GNOME extension.
 
@@ -329,26 +360,40 @@ class GNOME(Extension):
         """
         source = get_extensions_data_dir() / "desktop" / "command-chain"
 
-        gpu_opts = {}
-        if self.yaml_data["base"] == "core24":
-            gpu_opts["make-parameters"] = ["GPU_WRAPPER=gpu-2404-wrapper"]
+        base_str = self.yaml_data["base"]
+        base = int(base_str.removeprefix("core"))
 
-        if self.gnome_snaps.builtin:
-            base = self.yaml_data["base"]
-            sdk_snap = _SDK_SNAP[base]
-            return {
-                "gnome/sdk": {
-                    "source": str(source),
-                    "plugin": "make",
-                    "build-snaps": [sdk_snap],
-                    **gpu_opts,
-                },
+        if base >= 24:
+            parts = {f"gnome/{k}": v for k, v in super().get_parts_snippet().items()}
+        else:
+            parts = {}
+
+        parts["gnome/sdk"] = {
+            "source": str(source),
+            "plugin": "make",
+            **(
+                {"build-snaps": [_SDK_SNAP[base_str]]}
+                if self.gnome_snaps.builtin
+                else {}
+            ),
+        }
+
+        if base >= 26:
+            cleanup_srcs = [
+                self.gnome_snaps.sdk,
+                "gtk-common-themes",
+            ]
+            escaped_srcs = [f'"{w}"' for w in cleanup_srcs]
+            parts["gnome/cleanup"] = {
+                "after": list(self.yaml_data.get("parts", {}).keys()),
+                "plugin": "nil",
+                "build-snaps": cleanup_srcs,
+                "override-prime": (
+                    "set -eux\n"
+                    f"for snap in {' '.join(escaped_srcs)}; do\n"
+                    '    cd "/snap/$snap/current" && find . -type f,l \\( -name "*.so.*" -o -name "*.so" \\) -exec rm -f "$CRAFT_PRIME/{}" \\;\n'
+                    "done\n"
+                ),
             }
 
-        return {
-            "gnome/sdk": {
-                "source": str(source),
-                "plugin": "make",
-                **gpu_opts,
-            },
-        }
+        return parts

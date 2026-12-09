@@ -27,22 +27,22 @@ from typing import TYPE_CHECKING, Final, cast
 
 from craft_application.commands import AppCommand
 from craft_cli import emit
-from overrides import overrides
 from tabulate import tabulate
+from typing_extensions import override
 
-from snapcraft import const, store
+from snapcraft import errors, store
 
 if TYPE_CHECKING:
     import argparse
     from collections.abc import Sequence
 
+    from snapcraft.models import Releases
     from snapcraft.store.channel_map import (
         ChannelMap,
         MappedChannel,
         Revision,
         SnapChannel,
     )
-    from snapcraft_legacy.storeapi.v2.releases import Releases
 
 
 class StoreStatusCommand(AppCommand):
@@ -57,7 +57,7 @@ class StoreStatusCommand(AppCommand):
         the owner or a collaborator of the snap."""
     )
 
-    @overrides
+    @override
     def fill_parser(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
             "name",
@@ -81,7 +81,7 @@ class StoreStatusCommand(AppCommand):
             help="Limit the status report to the requested tracks",
         )
 
-    @overrides
+    @override
     def run(self, parsed_args: argparse.Namespace) -> None:
         snap_channel_map = store.StoreClientCLI().get_channel_map(
             snap_name=parsed_args.name
@@ -381,10 +381,10 @@ def get_tabulated_channel_map(  # noqa: C901 (complex-structure)
     )
 
 
-class StoreListTracksCommand(AppCommand):
+class StoreTracksCommand(AppCommand):
     """List the tracks of a snap in the Snap Store."""
 
-    name = "list-tracks"
+    name = "tracks"
     help_msg = "Show the available tracks for a snap in the Snap Store"
     overview = textwrap.dedent(
         """
@@ -402,7 +402,7 @@ class StoreListTracksCommand(AppCommand):
         from being released to a track if the version string set does not match."""
     )
 
-    @overrides
+    @override
     def fill_parser(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
             "name",
@@ -410,7 +410,7 @@ class StoreListTracksCommand(AppCommand):
             help="The snap name to request the information from on the Snap Store",
         )
 
-    @overrides
+    @override
     def run(self, parsed_args: argparse.Namespace) -> None:
         snap_channel_map = store.StoreClientCLI().get_channel_map(
             snap_name=parsed_args.name
@@ -437,37 +437,32 @@ class StoreListTracksCommand(AppCommand):
         )
 
 
-class StoreTracksCommand(StoreListTracksCommand):
-    """Command alias to list the tracks of a snap in the Snap Store."""
+class StoreListTracksCommand(StoreTracksCommand):
+    """Removed command alias to list the tracks of a snap in the Snap Store."""
 
-    name = "tracks"
+    name = "list-tracks"
     hidden = True
 
-    @overrides
+    @override
     def run(self, parsed_args: argparse.Namespace):
-        emit.progress(
-            const.DEPRECATED_COMMAND_WARNING.format(old=self.name, new=super().name),
-            permanent=True,
-        )
-        super().run(parsed_args)
+        raise errors.RemovedCommand(removed_command=self.name, new_command=super().name)
 
 
-class StoreListRevisionsCommand(AppCommand):
+class StoreRevisionsCommand(AppCommand):
     """List revisions of a published snap."""
 
-    name = "list-revisions"
+    name = "revisions"
     help_msg = "List published revisions for <snap-name>"
     overview = textwrap.dedent(
         """
         Examples::
 
-            snapcraft list-revisions my-snap
-            snapcraft list-revisions my-snap --arch armhf
             snapcraft revisions my-snap
+            snapcraft revisions my-snap --arch armhf
         """
     )
 
-    @overrides
+    @override
     def fill_parser(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
             "snap_name",
@@ -479,11 +474,9 @@ class StoreListRevisionsCommand(AppCommand):
             help="architecture filter",
         )
 
-    @overrides
+    @override
     def run(self, parsed_args: argparse.Namespace):
-        releases = store.StoreClientCLI().list_revisions(
-            snap_name=parsed_args.snap_name
-        )
+        releases = store.StoreClientCLI().list_releases(snap_name=parsed_args.snap_name)
 
         parsed_revisions: list[tuple[str, ...]] = []
         for rev in releases.revisions:
@@ -565,16 +558,12 @@ class StoreListRevisionsCommand(AppCommand):
         return sorted(list(channels))
 
 
-class StoreRevisionsCommand(StoreListRevisionsCommand):
-    """Command alias to list-revisions."""
+class StoreListRevisionsCommand(StoreRevisionsCommand):
+    """Removed command alias to revisions."""
 
-    name = "revisions"
+    name = "list-revisions"
     hidden = True
 
-    @overrides
+    @override
     def run(self, parsed_args: argparse.Namespace):
-        emit.progress(
-            const.DEPRECATED_COMMAND_WARNING.format(old=self.name, new=super().name),
-            permanent=True,
-        )
-        super().run(parsed_args)
+        raise errors.RemovedCommand(removed_command=self.name, new_command=super().name)

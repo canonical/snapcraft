@@ -21,6 +21,7 @@ import operator
 import os
 from io import StringIO
 from typing import cast
+from urllib.parse import urlparse
 
 import lxml.etree
 import validators
@@ -106,7 +107,7 @@ def extract(relpath: str, *, workdir: str) -> ExtractedMetadata | None:
     update_contact = _get_value_from_xml_element(dom, "update_contact")
     contact = None
     if update_contact:
-        if validators.url(update_contact) or validators.email(update_contact):
+        if _is_valid_link(update_contact):
             contact = [update_contact]
         else:
             emit.progress(
@@ -187,6 +188,36 @@ def _get_value_from_xml_element(
     return None
 
 
+def _is_valid_link(value: str) -> bool:
+    """Check if a link is a valid email address or URL.
+
+    This is used for fields such as contact and issues and are shown in the store listing,
+    so URI schemes that aren't http or https (such as 'file://' or 'wss://') aren't desired.
+
+    For backward compatibility, all URIs except 'file://' are still accepted.
+    """
+    if validators.email(value):
+        emit.debug(f"{value!r} is a valid email.")
+        return True
+
+    if validators.url(value):
+        scheme = urlparse(value).scheme
+
+        if scheme == "file":
+            emit.debug(f"The 'file://' URI scheme is not supported for {value!r}.")
+            return False
+
+        if scheme not in {"http", "https"}:
+            emit.debug(
+                f"{value!r} should be an 'http://' or 'https://' address or an email."
+            )
+
+        emit.debug(f"{value!r} is a valid URL.")
+        return True
+
+    return False
+
+
 def _get_urls_from_xml_element(
     nodes: list[lxml.etree._Element], url_type: str
 ) -> list[str] | None:
@@ -199,7 +230,7 @@ def _get_urls_from_xml_element(
             and node.text.strip() not in urls
         ):
             link = node.text.strip()
-            if validators.url(link) or validators.email(link):
+            if _is_valid_link(link):
                 urls.append(link)
             else:
                 emit.progress(
@@ -221,7 +252,7 @@ def _get_latest_release_from_nodes(nodes: list[lxml.etree._Element]) -> str | No
 def _get_desktop_file_ids_from_nodes(nodes: list[lxml.etree._Element]) -> list[str]:
     desktop_file_ids: list[str] = []
     for node in nodes:
-        if "type" in node.attrib and node.attrib["type"] == "desktop-id":
+        if "type" in node.attrib and node.attrib["type"] == "desktop-id" and node.text:
             desktop_file_ids.append(node.text.strip())
     return desktop_file_ids
 
@@ -250,13 +281,16 @@ def _extract_icon(
     else:
         icon_node_type = None
 
-    icon = icon_node.text.strip() if icon_node is not None else None
+    if icon_node is not None and icon_node.text:
+        icon = icon_node.text.strip()
+    else:
+        icon = None
 
     if icon_node_type == "remote":
         return icon
 
     if icon_node_type == "stock" and icon is not None:
-        return _get_icon_from_theme(workdir, "hicolor", icon)
+        return get_icon_from_theme(workdir, "hicolor", icon)
 
     # If an icon path is specified and the icon file exists, we'll use that, otherwise
     # we'll fall back to what's listed in the desktop file.
@@ -284,14 +318,14 @@ def _get_icon_from_desktop_file(
         icon_path = (
             icon
             if os.path.isabs(icon)
-            else _get_icon_from_theme(workdir, "hicolor", icon)
+            else get_icon_from_theme(workdir, "hicolor", icon)
         )
         return icon_path
 
     return None
 
 
-def _get_icon_from_theme(workdir: str, theme: str, icon: str) -> str | None:
+def get_icon_from_theme(workdir: str, theme: str, icon: str) -> str | None:
     # Icon themes can carry icons in different pre-rendered sizes or scalable. Scalable
     # implementation is optional, so we'll try the largest pixmap and then scalable if
     # no other sizes are available.

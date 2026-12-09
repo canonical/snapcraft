@@ -1,10 +1,12 @@
+.. meta::
+    :description: The practical, goal-oriented documentation for Snapcraft. These guides provide directions for completing tasks and solving problems with Snapcraft.
+
 .. _how-to-guides:
 
 How-to guides
 =============
 
-These guides step you through the actions you can perform when making and managing a
-snap.
+These pages provide directions for completing tasks and solving problems with Snapcraft.
 
 
 Setup
@@ -26,14 +28,14 @@ choosing the target CPU architectures, to the advanced, such as configuring layo
 
 - :ref:`how-to-configure-package-information`
 - :ref:`how-to-specify-a-base`
-- :ref:`how-to-select-architectures`
+- :ref:`how-to-select-platforms`
 
 
 Integrations and extensions
 ---------------------------
 
 Snapcraft accommodates different languages, build systems, and frameworks. These guides
-cover how to package software written in them.
+cover how to package software written with them.
 
 - :ref:`how-to-integrations`
 - :ref:`how-to-extensions`
@@ -71,7 +73,7 @@ With each major release of Snapcraft, snap builds gain new features and capabili
 and lose others. When migrating from one version and base to a new one, you might need
 to reconfigure your project as described by these guides.
 
-:ref:`how-to-change-bases`
+- :ref:`how-to-change-bases`
 
 .. toctree::
     :hidden:

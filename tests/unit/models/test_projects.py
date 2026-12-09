@@ -15,31 +15,49 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import itertools
+import re
+from collections.abc import Callable
+from contextlib import nullcontext
 from typing import Any, cast
 
 import pydantic
 import pytest
 from craft_application.errors import CraftValidationError
-from craft_application.models import UniqueStrList, VersionStr
+from craft_application.models import VersionStr
 from craft_platforms import DebianArchitecture
 
 import snapcraft.models
 from snapcraft import const, errors, providers
+from snapcraft.const import StableBase, UnstableBase
 from snapcraft.models import (
     MANDATORY_ADOPTABLE_FIELDS,
     Architecture,
+    BareCore22Project,
+    BareCore24Project,
+    BareCore26Project,
+    BareDevelProject,
     ComponentProject,
     ContentPlug,
+    Core22Project,
+    Core24Project,
+    Core26Project,
+    DevelBaseProject,
     GrammarAwareProject,
     Hook,
     Lint,
     Platform,
     Project,
 )
-from snapcraft.models.project import apply_root_packages
+from snapcraft.models.project import (
+    _BaselessCore22Project,
+    _BaselessProject,
+    apply_root_packages,
+)
 
 # required project data for core24 snaps
 CORE24_DATA = {"base": "core24", "grade": "devel"}
+VALID_DURATIONS = ["10ns", "10us", "10ms", "10s", "10m", "10m4s3us"]
+INVALID_DURATIONS = ["10", 10, "10 s", "10 seconds", "1:00", "invalid"]
 
 
 @pytest.fixture
@@ -126,7 +144,7 @@ class TestProjectDefaults:
     def test_project_defaults(self, project_yaml_data):
         project = Project.unmarshal(project_yaml_data())
 
-        assert project.build_base == project.base
+        assert project.build_base is None
         assert project.compression == "xz"
         assert project.contact is None
         assert project.donation is None
@@ -149,8 +167,8 @@ class TestProjectDefaults:
         assert project.adopt_info is None
         assert project.architectures == [
             Architecture(
-                build_on=cast(UniqueStrList, [str(DebianArchitecture.from_host())]),
-                build_for=cast(UniqueStrList, [str(DebianArchitecture.from_host())]),
+                build_on=[str(DebianArchitecture.from_host())],
+                build_for=[str(DebianArchitecture.from_host())],
             )
         ]
         assert project.ua_services is None
@@ -196,6 +214,25 @@ class TestProjectDefaults:
 class TestProjectValidation:
     """Validate top-level project items."""
 
+    @pytest.mark.parametrize("base", [*StableBase, *UnstableBase])
+    @pytest.mark.parametrize("type_", ["base", "kernel", "snapd"])
+    def test_baseless_project_with_base(self, project_yaml_data, base, type_):
+        raw_data = {
+            "base": base.value,
+            "build-base": base.value,
+            "type": type_,
+            "grade": "devel",
+        }
+        if isinstance(base, UnstableBase):
+            raw_data["build-base"] = "devel"
+        data = project_yaml_data(**raw_data)
+
+        with pytest.raises(
+            pydantic.ValidationError,
+            match=rf"'base' key is not allowed when snap type is {type_!r}\.",
+        ):
+            Project.unmarshal(data)
+
     def test_build_base_validation_reentrant(self, project_yaml_data):
         """Validators should be reentrant.
 
@@ -227,22 +264,30 @@ class TestProjectValidation:
             Project.unmarshal(data)
 
     @pytest.mark.parametrize(
-        "snap_type,requires_base",
+        ("snap_type", "requires_base", "error_message"),
         [
-            ("app", True),
-            ("gadget", True),
-            ("base", False),
-            ("kernel", False),
-            ("snapd", False),
+            ("app", True, "Missing 'base' key for snap type 'app'."),
+            (None, True, "Missing 'base' key for snap."),
+            ("gadget", True, "Missing 'base' key for snap type 'gadget'."),
+            ("base", False, "Missing 'base' key for snap type 'base'."),
+            ("kernel", False, "Missing 'base' key for snap type 'kernel'."),
+            ("snapd", False, "Missing 'base' key for snap type 'snapd'."),
         ],
     )
-    def test_mandatory_base(self, snap_type, requires_base, project_yaml_data):
+    def test_mandatory_base(
+        self,
+        snap_type: str,
+        requires_base: bool,
+        project_yaml_data: Callable[..., dict[str, Any]],
+        error_message: str,
+    ):
         data = project_yaml_data(type=snap_type)
-        data.pop("base")
+        data["build-base"] = data.pop("base")
+        if data["type"] is None:
+            data.pop("type")
 
         if requires_base:
-            error = "Snap base must be declared when type is not"
-            with pytest.raises(pydantic.ValidationError, match=error):
+            with pytest.raises(pydantic.ValidationError, match=error_message):
                 Project.unmarshal(data)
         else:
             project = Project.unmarshal(data)
@@ -342,13 +387,15 @@ class TestProjectValidation:
     def test_project_type(self, snap_type, project_yaml_data):
         data = project_yaml_data(type=snap_type)
         if snap_type in ["base", "kernel", "snapd"]:
-            data.pop("base")
+            data["build-base"] = data.pop("base")
 
         if snap_type != "_invalid":
             project = Project.unmarshal(data)
-            assert project.type == snap_type
+            project_type = project.type.value if project.type else None
+            assert project_type == snap_type
+
         else:
-            error = "Input should be 'app', 'base', 'gadget', 'kernel' or 'snapd'"
+            error = "Input should be 'app', 'base', 'gadget', 'kernel', or 'snapd'"
             with pytest.raises(pydantic.ValidationError, match=error):
                 Project.unmarshal(data)
 
@@ -388,7 +435,7 @@ class TestProjectValidation:
         else:
             error = "Input should be 'stable' or 'devel'"
             with pytest.raises(pydantic.ValidationError, match=error):
-                project.grade = grade  # type: ignore
+                project.grade = grade
 
     def test_project_summary_valid(self, project_yaml_data):
         summary = "x" * 78
@@ -477,6 +524,7 @@ class TestProjectValidation:
     )
     def test_project_environment_valid(self, environment, project_yaml_data):
         project = Project.unmarshal(project_yaml_data(environment=environment))
+        assert project.environment is not None
         for variable in environment:
             assert variable in project.environment
 
@@ -615,7 +663,7 @@ class TestProjectValidation:
 
         assert project.grade == "devel"
 
-    @pytest.mark.parametrize("build_base", ["core22", "devel"])
+    @pytest.mark.parametrize("build_base", const.CURRENT_BASES)
     def test_project_grade_not_defined(self, build_base, project_yaml_data):
         """Do not validate the grade if it is not defined, regardless of build_base."""
         data = project_yaml_data(build_base=build_base)
@@ -626,12 +674,60 @@ class TestProjectValidation:
         assert project.build_base == build_base
         assert not project.grade
 
-    def test_project_build_base_devel_grade_stable_error(self, project_yaml_data):
-        """Raise an error if build_base is `devel` and grade is `stable`."""
-        error = "grade must be 'devel' when build-base is 'devel'"
+    @pytest.mark.parametrize("base", StableBase)
+    @pytest.mark.parametrize("grade", ["stable", "devel"])
+    def test_grade_stable_base(self, base, grade, project_yaml_data):
+        """Stable bases can have any grade."""
+        project = Project.unmarshal(project_yaml_data(base=base, grade=grade))
 
-        with pytest.raises(pydantic.ValidationError, match=error):
-            Project.unmarshal(project_yaml_data(build_base="devel", grade="stable"))
+        assert project.grade == grade
+
+    @pytest.mark.parametrize("build_base", StableBase)
+    @pytest.mark.parametrize("grade", ["stable", "devel"])
+    def test_grade_stable_bare_bases(self, build_base, grade, project_yaml_data):
+        """Stable bare bases can have any grade."""
+        project = Project.unmarshal(
+            project_yaml_data(base="bare", build_base=build_base, grade=grade)
+        )
+
+        assert project.grade == grade
+
+    @pytest.mark.parametrize("base", const.CURRENT_BASES)
+    @pytest.mark.parametrize(
+        ("grade", "expectation"),
+        [
+            (
+                "stable",
+                pytest.raises(pydantic.ValidationError, match="grade must be 'devel'"),
+            ),
+            ("devel", nullcontext("devel")),
+        ],
+    )
+    def test_grade_devel_build_base(self, base, grade, expectation, project_yaml_data):
+        """'build-base: devel' requires 'grade: devel'."""
+        with expectation as e:
+            project = Project.unmarshal(
+                project_yaml_data(base=base, build_base="devel", grade=grade)
+            )
+            assert project.grade == e
+
+    @pytest.mark.parametrize(
+        ("grade", "expectation"),
+        [
+            (
+                "stable",
+                pytest.raises(pydantic.ValidationError, match="grade must be 'devel'"),
+            ),
+            ("devel", nullcontext("devel")),
+        ],
+    )
+    def test_grade_bare_devel(self, grade, expectation, project_yaml_data):
+        """'base: bare' and 'build-base: devel' requires grade: devel."""
+        with expectation as e:
+            project = Project.unmarshal(
+                project_yaml_data(base="bare", build_base="devel", grade=grade)
+            )
+            assert project.grade == e
 
     @pytest.mark.parametrize(
         ("base", "expected_base"),
@@ -756,6 +852,187 @@ class TestProjectValidation:
             {"int": 12},
         ]
 
+    @pytest.mark.parametrize(
+        ("base", "build_base", "project_class"),
+        [
+            # standard
+            ("core22", None, Core22Project),
+            ("core24", None, Core24Project),
+            ("core26", None, Core26Project),
+            # devel build-base
+            ("core22", "devel", Core22Project),
+            ("core24", "devel", Core24Project),
+            ("core26", "devel", Core26Project),
+            ("devel", "devel", DevelBaseProject),
+            # bare base
+            ("bare", "core22", BareCore22Project),
+            ("bare", "core24", BareCore24Project),
+            ("bare", "core26", BareCore26Project),
+            ("bare", "devel", BareDevelProject),
+        ],
+    )
+    @pytest.mark.parametrize("type_", [None, "app", "gadget"])
+    def test_unmarshal_project_with_base(
+        self, base, build_base, type_, project_class, project_yaml_data
+    ):
+        """Project.unmarshal should return the right sub model."""
+        data = project_yaml_data(
+            base=base, build_base=build_base, type=type_, grade="devel"
+        )
+
+        project = Project.unmarshal(data)
+
+        assert isinstance(project, project_class), type(project)
+
+    @pytest.mark.parametrize(
+        ("build_base", "project_class"),
+        [
+            ("core22", _BaselessCore22Project),
+            ("core24", _BaselessProject),
+            ("core26", _BaselessProject),
+            ("devel", _BaselessProject),
+        ],
+    )
+    @pytest.mark.parametrize("type_", ["base", "kernel", "snapd"])
+    def test_unmarshal_project_without_base(
+        self, build_base, type_, project_class, project_yaml_data
+    ):
+        """Project.unmarshall should return the right sub model."""
+        data = project_yaml_data(build_base=build_base, type=type_, grade="devel")
+        del data["base"]
+
+        project = Project.unmarshal(data)
+
+        assert isinstance(project, project_class), type(project)
+
+    @pytest.mark.parametrize(
+        "key", ["override-pull", "override-build", "override-stage", "override-prime"]
+    )
+    @pytest.mark.parametrize(
+        "script",
+        [
+            pytest.param("# snapcraftctl", id="comment"),
+            pytest.param("ls # snapcraftctl", id="command and comment"),
+            pytest.param("echo snapcraftctl", id="arg"),
+            pytest.param(
+                """
+                # goodbye snapcraftctl
+                echo "we will miss you, snapcraftctl"
+                rm snapcraftctl
+                echo "bye!" # snapcraftctl is gone
+                """,
+                id="multiline",
+            ),
+        ],
+    )
+    def test_snapcraftctl_valid(self, key, script, project_yaml_data):
+        """Don't error if snapcraftctl is in a script, but not the command in core26."""
+        parts_data = {"my-part": {"plugin": "nil", key: script}}
+
+        Project.unmarshal(
+            project_yaml_data(
+                base="core26", build_base="devel", grade="devel", parts=parts_data
+            )
+        )
+
+    @pytest.mark.parametrize(
+        "key", ["override-pull", "override-build", "override-stage", "override-prime"]
+    )
+    @pytest.mark.parametrize(
+        "script",
+        [
+            pytest.param("snapcraftctl", id="simple"),
+            pytest.param("${SNAP}/libexec/snapcraft/snapcraftctl", id="relative-path"),
+            pytest.param(
+                "$/snap/snapcraft/current/libexec/snapcraft/snapcraftctl",
+                id="absolute-path",
+            ),
+            pytest.param("snapcraftctl set version=1.2.3", id="complex"),
+            pytest.param("  snapcraftctl  ", id="whitespace"),
+            pytest.param(
+                """
+                echo "Hello, World!"
+                snapcraftctl set grade=stable
+                cp foo $CRAFT_PART_INSTALL/bar
+                """,
+                id="multiline",
+            ),
+        ],
+    )
+    @pytest.mark.parametrize(
+        ("base", "build_base", "snap_type"),
+        [
+            *(
+                pytest.param(base, None, None, id=f"base-{base}")
+                for base in const.CURRENT_BASES - {"core22", "core24"}
+            ),
+            *(
+                pytest.param(None, build_base, "kernel", id=f"build-base-{build_base}")
+                for build_base in const.CURRENT_BASES - {"core22", "core24"}
+            ),
+            *(
+                pytest.param("bare", build_base, None, id=f"bare-{build_base}")
+                for build_base in const.CURRENT_BASES - {"core22", "core24"}
+            ),
+        ],
+    )
+    def test_snapcraftctl_error(
+        self, key, script, base, build_base, snap_type, project_yaml_data
+    ):
+        """Error when snapcraftctl is used for core26 and higher."""
+        parts_data = {"my-part": {"plugin": "nil", key: script}}
+        error = re.escape(
+            f"Can't use 'snapcraftctl' in the {key} script for part 'my-part'. "
+            "Use 'craftctl' instead."
+        )
+        kwargs: dict[str, Any] = {"grade": "devel"}
+        if base is not None:
+            kwargs["base"] = base
+        if build_base is not None:
+            kwargs["build_base"] = build_base
+        if snap_type is not None:
+            kwargs["type"] = snap_type
+
+        data = project_yaml_data(parts=parts_data, **kwargs)
+        if base is None:
+            data.pop("base")
+
+        with pytest.raises(pydantic.ValidationError, match=error):
+            Project.unmarshal(data)
+
+    @pytest.mark.parametrize(
+        "key", ["override-pull", "override-build", "override-stage", "override-prime"]
+    )
+    @pytest.mark.parametrize(
+        ("base", "build_base", "snap_type"),
+        [
+            pytest.param("bare", "core22", None, id="bare-core22"),
+            pytest.param("bare", "core24", None, id="bare-core24"),
+            pytest.param("core22", None, None, id="base-core22"),
+            pytest.param("core24", None, None, id="base-core24"),
+            pytest.param(None, "core22", "kernel", id="build-base-core22"),
+            pytest.param(None, "core24", "kernel", id="build-base-core24"),
+        ],
+    )
+    def test_snapcraftctl_old_bases(
+        self, key, base, build_base, snap_type, project_yaml_data
+    ):
+        """snapcraftctl can be used when base or build-base is core22 or core24."""
+        parts_data = {"my-part": {"plugin": "nil", key: "snapcraftctl"}}
+        kwargs: dict[str, Any] = {}
+        if base is not None:
+            kwargs["base"] = base
+        if build_base is not None:
+            kwargs["build_base"] = build_base
+        if snap_type is not None:
+            kwargs["type"] = snap_type
+
+        data = project_yaml_data(parts=parts_data, **kwargs)
+        if base is None:
+            data.pop("base")
+
+        Project.unmarshal(data)
+
 
 class TestHookValidation:
     """Validate hooks."""
@@ -827,7 +1104,9 @@ class TestPlatforms:
     @pytest.mark.parametrize("build_for", [[arch] for arch in const.SnapArch])
     def test_platform_validation_lists(self, build_on, build_for, project_yaml_data):
         """Unmarshal build-on and build-for lists."""
-        platform_data = Platform(**{"build-on": build_on, "build-for": build_for})
+        platform_data = Platform.model_validate(
+            {"build-on": build_on, "build-for": build_for}
+        )
 
         assert platform_data.build_for == build_for
         assert platform_data.build_on == build_on
@@ -836,7 +1115,9 @@ class TestPlatforms:
     @pytest.mark.parametrize("build_for", const.SnapArch)
     def test_platform_validation_strings(self, build_on, build_for, project_yaml_data):
         """Unmarshal and vectorize build-on and build-for strings."""
-        platform_data = Platform(**{"build-on": build_on, "build-for": build_for})
+        platform_data = Platform.model_validate(
+            {"build-on": build_on, "build-for": build_for}
+        )
 
         assert platform_data.build_for == [build_for]
         assert platform_data.build_on == [build_on]
@@ -845,7 +1126,7 @@ class TestPlatforms:
         """Raise an error if build-for is provided by build-on is not."""
         error = r"build-on\n  Field required"
         with pytest.raises(pydantic.ValidationError, match=error):
-            Platform(**{"build-for": [const.SnapArch.amd64]})  # type: ignore[reportArgumentType]
+            Platform.unmarshal({"build-for": [str(const.SnapArch.amd64)]})
 
     @pytest.mark.parametrize(
         ("architectures", "expected"),
@@ -956,63 +1237,48 @@ class TestAppValidation:
         assert project.apps is not None
         assert project.apps["app1"].post_stop_command == "test-post-stop-command"
 
-    @pytest.mark.parametrize(
-        "start_timeout", ["10", "10ns", "10us", "10ms", "10s", "10m"]
-    )
+    @pytest.mark.parametrize("start_timeout", VALID_DURATIONS)
     def test_app_start_timeout_valid(self, start_timeout, app_yaml_data):
         data = app_yaml_data(start_timeout=start_timeout)
         project = Project.unmarshal(data)
         assert project.apps is not None
         assert project.apps["app1"].start_timeout == start_timeout
 
-    @pytest.mark.parametrize(
-        "start_timeout",
-        ["10 s", "10 seconds", "1:00", "invalid"],
-    )
+    @pytest.mark.parametrize("start_timeout", INVALID_DURATIONS)
     def test_app_start_timeout_invalid(self, start_timeout, app_yaml_data):
         data = app_yaml_data(start_timeout=start_timeout)
 
-        error = f"'{start_timeout}' is not a valid time value"
+        error = f"{start_timeout!r} is not a valid time value"
         with pytest.raises(pydantic.ValidationError, match=error):
             Project.unmarshal(data)
 
-    @pytest.mark.parametrize(
-        "stop_timeout", ["10", "10ns", "10us", "10ms", "10s", "10m"]
-    )
+    @pytest.mark.parametrize("stop_timeout", VALID_DURATIONS)
     def test_app_stop_timeout_valid(self, stop_timeout, app_yaml_data):
         data = app_yaml_data(stop_timeout=stop_timeout)
         project = Project.unmarshal(data)
         assert project.apps is not None
         assert project.apps["app1"].stop_timeout == stop_timeout
 
-    @pytest.mark.parametrize(
-        "stop_timeout",
-        ["10 s", "10 seconds", "1:00", "invalid"],
-    )
+    @pytest.mark.parametrize("stop_timeout", INVALID_DURATIONS)
     def test_app_stop_timeout_invalid(self, stop_timeout, app_yaml_data):
         data = app_yaml_data(stop_timeout=stop_timeout)
 
-        error = f"'{stop_timeout}' is not a valid time value"
+        error = f"{stop_timeout!r} is not a valid time value"
         with pytest.raises(pydantic.ValidationError, match=error):
             Project.unmarshal(data)
 
-    @pytest.mark.parametrize(
-        "watchdog_timeout", ["10", "10ns", "10us", "10ms", "10s", "10m"]
-    )
+    @pytest.mark.parametrize("watchdog_timeout", VALID_DURATIONS)
     def test_app_watchdog_timeout_valid(self, watchdog_timeout, app_yaml_data):
         data = app_yaml_data(watchdog_timeout=watchdog_timeout)
         project = Project.unmarshal(data)
         assert project.apps is not None
         assert project.apps["app1"].watchdog_timeout == watchdog_timeout
 
-    @pytest.mark.parametrize(
-        "watchdog_timeout",
-        ["10 s", "10 seconds", "1:00", "invalid"],
-    )
+    @pytest.mark.parametrize("watchdog_timeout", INVALID_DURATIONS)
     def test_app_watchdog_timeout_invalid(self, watchdog_timeout, app_yaml_data):
         data = app_yaml_data(watchdog_timeout=watchdog_timeout)
 
-        error = f"'{watchdog_timeout}' is not a valid time value"
+        error = f"{watchdog_timeout!r} is not a valid time value"
         with pytest.raises(pydantic.ValidationError, match=error):
             Project.unmarshal(data)
 
@@ -1022,24 +1288,19 @@ class TestAppValidation:
         assert project.apps is not None
         assert project.apps["app1"].reload_command == "test-reload-command"
 
-    @pytest.mark.parametrize(
-        "restart_delay", ["10", "10ns", "10us", "10ms", "10s", "10m"]
-    )
+    @pytest.mark.parametrize("restart_delay", VALID_DURATIONS)
     def test_app_restart_delay_valid(self, restart_delay, app_yaml_data):
         data = app_yaml_data(restart_delay=restart_delay)
         project = Project.unmarshal(data)
         assert project.apps is not None
         assert project.apps["app1"].restart_delay == restart_delay
 
-    @pytest.mark.parametrize(
-        "restart_delay",
-        ["10 s", "10 seconds", "1:00", "invalid"],
-    )
+    @pytest.mark.parametrize("restart_delay", INVALID_DURATIONS)
     def test_app_restart_delay_invalid(self, restart_delay, app_yaml_data):
         data = app_yaml_data(restart_delay=restart_delay)
 
         error = (
-            f"apps.app1.restart_delay\n  Value error, '{restart_delay}' is not a "
+            f"apps.app1.restart_delay\n  Value error, {restart_delay!r} is not a "
             "valid time value"
         )
         with pytest.raises(pydantic.ValidationError, match=error):
@@ -1211,6 +1472,56 @@ class TestAppValidation:
             with pytest.raises(pydantic.ValidationError, match=error):
                 Project.unmarshal(data)
 
+    @pytest.mark.parametrize(
+        "success_exit_status",
+        [[42, 250], [42], []],
+    )
+    def test_app_success_exit_status_valid(self, success_exit_status, app_yaml_data):
+        data = app_yaml_data(success_exit_status=success_exit_status)
+        project = Project.unmarshal(data)
+        assert project.apps is not None
+
+        if len(success_exit_status) > 0:
+            assert project.apps["app1"].success_exit_status == success_exit_status
+        else:
+            assert project.apps["app1"].success_exit_status is None
+
+    @pytest.mark.parametrize(
+        "success_exit_status,expected_error",
+        [
+            (
+                [400],
+                "Input should be less than or equal to 255",
+            ),
+            (
+                [0],
+                "Input should be greater than or equal to 1",
+            ),
+            (
+                ["bar"],
+                "Input should be a valid integer, unable to parse string as an integer",
+            ),
+            (
+                [1.5],
+                "Input should be a valid integer, got a number with a fractional part",
+            ),
+            (
+                [42, 400],
+                "Input should be less than or equal to 255",
+            ),
+            (
+                "not a list",
+                "Input should be a valid list",
+            ),
+        ],
+    )
+    def test_app_success_exit_status_invalid(
+        self, success_exit_status, expected_error, app_yaml_data
+    ):
+        data = app_yaml_data(success_exit_status=success_exit_status)
+        with pytest.raises(pydantic.ValidationError, match=expected_error):
+            Project.unmarshal(data)
+
     def test_app_valid_aliases(self, app_yaml_data):
         data = app_yaml_data(aliases=["i", "am", "a", "list"])
 
@@ -1257,8 +1568,10 @@ class TestAppValidation:
         data = app_yaml_data(environment=environment)
         project = Project.unmarshal(data)
         assert project.apps is not None
+        app = project.apps["app1"]
+        assert app.environment is not None
         for variable in environment:
-            assert variable in project.apps["app1"].environment
+            assert variable in app.environment
 
     @pytest.mark.parametrize(
         "environment",
@@ -1439,11 +1752,55 @@ class TestAppValidation:
     @pytest.mark.parametrize(
         "value",
         [
+            pytest.param("bin/${SNAPCRAFT_PROJECT_NAME}", id="braces"),
+            pytest.param(
+                "${SNAPCRAFT_PROJECT_NAME}/bin/mkbird --chirps 5", id="braces_leading"
+            ),
+            pytest.param(
+                "bin/${SNAPCRAFT_PROJECT_NAME}-${SNAPCRAFT_PROJECT_VERSION}",
+                id="braces_multiple",
+            ),
+            pytest.param("bin/${CRAFT_ARCH_BUILD_FOR}/mkbird", id="braces_craft"),
+            pytest.param("bin/$SNAPCRAFT_PROJECT_NAME", id="no_braces"),
+        ],
+    )
+    def test_app_command_lexicon_project_variable(
+        self, app_yaml_data, key: str, value: str
+    ):
+        """Verify that Snapcraft's build-time variables are allowed in command fields.
+
+        Snapcraft expands these references before the command reaches snapd, so
+        their braces must not be rejected here.
+        """
+        data = app_yaml_data(**{key: value})
+        proj = Project.unmarshal(data)
+
+        assert proj.apps is not None
+        assert getattr(proj.apps["app1"], key) == value
+
+    @pytest.mark.parametrize(
+        "key",
+        [
+            "command",
+            "stop_command",
+            "post_stop_command",
+            "reload_command",
+            "bus_name",
+        ],
+    )
+    @pytest.mark.parametrize(
+        "value",
+        [
             pytest.param(
                 "bin/mkbird --chirps=5",
                 id="has_bad_char",
             ),
             pytest.param('mkbird --chirps=1337 --name="81U3J@Y"', id="many_bad"),
+            pytest.param("bin/mkbird{5}", id="braces_without_variable"),
+            pytest.param("bin/${}", id="braces_empty_variable"),
+            pytest.param("bin/${SNAPCRAFT PROJECT NAME}", id="braces_invalid_variable"),
+            pytest.param("${SNAP}/bin/mkbird", id="braces_runtime_variable"),
+            pytest.param("bin/${HOME}", id="braces_other_variable"),
         ],
     )
     def test_app_command_lexicon_bad(self, app_yaml_data, key: str, value: str):
@@ -1640,7 +1997,7 @@ def test_get_snap_project_with_content_plugs(snapcraft_yaml, new_dir):
         },
     }
 
-    project = Project(**yaml_data)
+    project = Project.unmarshal(yaml_data)
 
     assert project.get_extra_build_snaps() == [
         "core22",
@@ -1679,7 +2036,7 @@ def test_get_snap_project_with_content_plugs_does_not_add_extension(
         },
     }
 
-    project = Project(**yaml_data)
+    project = Project.unmarshal(yaml_data)
 
     assert project.get_extra_build_snaps() == [
         "core22",
@@ -2060,15 +2417,26 @@ class TestArchitecture:
 
         assert not arch_triplet
 
-    def test_architectures_not_allowed(self, project_yaml_data):
+    @pytest.mark.parametrize(
+        ("kwargs", "effective_base"),
+        [
+            ({"base": "core24"}, "core24"),
+            ({"base": "core26"}, "core26"),
+            ({"base": "bare", "build_base": "core24"}, "core24"),
+            ({"base": "core26", "build-base": "devel"}, "core26"),
+        ],
+    )
+    def test_architectures_not_allowed(self, project_yaml_data, kwargs, effective_base):
         """'architectures' key is not allowed if base is not core22."""
         error = (
-            "'architectures' key is not supported for base 'core24'. "
+            f"'architectures' key is not supported for base {effective_base!r}. "
             "Use 'platforms' key instead."
         )
 
         with pytest.raises(pydantic.ValidationError, match=error):
-            Project.unmarshal(project_yaml_data(**CORE24_DATA, architectures=["amd64"]))
+            Project.unmarshal(
+                project_yaml_data(**kwargs, grade="devel", architectures=["amd64"])
+            )
 
     @pytest.mark.parametrize(
         ("data", "expected"),
@@ -2088,7 +2456,7 @@ class TestArchitecture:
         assert project._architectures_in_yaml is expected
 
         # adding architectures after unmarshalling does not change the field
-        if project.base == "core22":
+        if isinstance(project, Core22Project):
             project.architectures = [
                 Architecture(build_on=["amd64"], build_for=["amd64"])
             ]
@@ -2149,7 +2517,7 @@ def test_build_planner_all_as_platform_invalid(platforms, message):
         "confinement": "strict",
     }
     with pytest.raises(pydantic.ValidationError, match=message):
-        snapcraft.models.project.Project(**build_plan_data)
+        snapcraft.models.project.Project.unmarshal(build_plan_data)
 
 
 def test_build_planner_all_with_other_builds_core22():
@@ -2172,7 +2540,7 @@ def test_build_planner_all_with_other_builds_core22():
     }
 
     with pytest.raises(pydantic.ValidationError) as raised:
-        snapcraft.models.project.Project(**snapcraft_yaml)
+        snapcraft.models.project.Project.unmarshal(snapcraft_yaml)
 
     assert ("one of the items has 'all' in 'build-for', but there are 2 items") in str(
         raised.value
@@ -2496,6 +2864,43 @@ class TestComponents:
         partitions = test_project.get_partitions()
 
         assert partitions is None
+
+    def test_component_compression_default(
+        self, project, project_yaml_data, stub_component_data
+    ):
+        component = {"foo": stub_component_data}
+
+        test_project = project.unmarshal(project_yaml_data(components=component))
+
+        assert test_project.components
+        assert test_project.components["foo"].compression is None
+        # compression is `None` but it's not set to `null` in the project file
+        assert "compression" not in test_project.components["foo"].model_fields_set
+
+    @pytest.mark.parametrize("compression", ["xz", "lzo"])
+    def test_component_compression_valid(
+        self, project, compression, project_yaml_data, stub_component_data
+    ):
+        component = {"foo": stub_component_data}
+        component["foo"]["compression"] = compression
+
+        test_project = project.unmarshal(project_yaml_data(components=component))
+
+        assert test_project.components
+        assert test_project.components["foo"].compression == compression
+
+    def test_component_compression_null_invalid(
+        self, project, project_yaml_data, stub_component_data
+    ):
+        """Error if the compression is set to null."""
+        component = {"foo": stub_component_data}
+        component["foo"]["compression"] = None
+
+        with pytest.raises(
+            pydantic.ValidationError,
+            match="Setting compression to null is not supported",
+        ):
+            project.unmarshal(project_yaml_data(components=component))
 
 
 class TestLint:

@@ -16,6 +16,7 @@ eggs/
 .eggs/
 lib/
 lib64/
+# Only top level parts dir, otherwise this conflicts with inner dirs called parts.
 /parts/
 sdist/
 var/
@@ -39,6 +40,8 @@ MANIFEST
 /snapcraft/_version.py
 snap/.snapcraft/
 *.snap
+!tests/unit/commands/data/*.snap
+!tests/unit/commands/data/*.comp
 
 # Installer logs
 pip-log.txt
@@ -47,6 +50,7 @@ pip-delete-this-directory.txt
 # Docs
 docs/_build
 # Auto-generated command reference
+docs/common/craft-application
 docs/common/craft-parts
 docs/reference/commands
 
@@ -88,6 +92,7 @@ instance/
 # Sphinx documentation
 docs/_build/
 docs/_linkcheck/
+docs/reference/gen/
 docs/spelling/
 
 # PyBuilder
@@ -169,3 +174,7 @@ dmypy.json
 /.zed/
 # KDevelop
 /.kdev4/
+
+# .NET build artifacts
+/tests/**/bin/
+/tests/**/obj/

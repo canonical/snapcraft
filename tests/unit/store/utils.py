@@ -22,7 +22,9 @@ import requests
 class FakeResponse(requests.Response):
     """A fake requests.Response."""
 
-    def __init__(self, content, status_code):
+    _content: bytes | None
+
+    def __init__(self, content: bytes, status_code: int):
         self._content = content
         self.status_code = status_code
 
@@ -35,13 +37,18 @@ class FakeResponse(requests.Response):
         return self.status_code == 200
 
     def json(self, **kwargs):
-        return json.loads(self._content)  # type: ignore
+        assert self._content is not None
+        return json.loads(self._content)
 
     @property
-    def reason(self):  # type: ignore[reportIncompatibleVariableOverride]
+    def reason(self):
         if self._content:
             return self._content.decode()
         return ""
+
+    @reason.setter
+    def reason(self, value: str) -> None:
+        self._content = value.encode()
 
     @property
     def text(self):

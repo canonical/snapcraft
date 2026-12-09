@@ -19,21 +19,21 @@
 from __future__ import annotations
 
 import textwrap
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import craft_application.commands
 from typing_extensions import override
 
-from snapcraft import const, services
+from snapcraft import const, errors, services
 
 if TYPE_CHECKING:
     import argparse
 
 
-class StoreListConfdbSchemasCommand(craft_application.commands.AppCommand):
+class StoreConfdbSchemasCommand(craft_application.commands.AppCommand):
     """List confdb schemas."""
 
-    name = "list-confdb-schemas"
+    name = "confdb-schemas"
     help_msg = "List confdb schemas"
     overview = textwrap.dedent(
         """
@@ -41,12 +41,11 @@ class StoreListConfdbSchemasCommand(craft_application.commands.AppCommand):
 
         Shows the account ID, name, revision, and last modified date of each confdb-schema.
 
-        If a name is provided, only the confdb schema with that name will be listed.
+        If a name is provided, only the confdb schema with that name is listed.
 
-        Use the ``edit-confdb-schema`` command create and edit confdb schemas.
+        Use the 'edit-confdb-schema' command modify confdb schemas.
         """
     )
-    _services: services.SnapcraftServiceFactory  # type: ignore[reportIncompatibleVariableOverride]
 
     @override
     def fill_parser(self, parser: argparse.ArgumentParser) -> None:
@@ -55,7 +54,7 @@ class StoreListConfdbSchemasCommand(craft_application.commands.AppCommand):
             metavar="name",
             required=False,
             type=str,
-            help="Name of the confb schema to list",
+            help="Name of the confdb schema to list",
         )
         parser.add_argument(
             "--format",
@@ -70,50 +69,62 @@ class StoreListConfdbSchemasCommand(craft_application.commands.AppCommand):
 
     @override
     def run(self, parsed_args: argparse.Namespace):
-        self._services.confdb_schemas.list_assertions(
+        services_factory = cast(services.SnapcraftServiceFactory, self._services)
+        services_factory.confdb_schemas.list_assertions(
             name=parsed_args.name,
             output_format=parsed_args.format,
         )
+
+
+class StoreListConfdbSchemasCommand(StoreConfdbSchemasCommand):
+    """Removed command alias to list confdb schemas."""
+
+    name = "list-confdb-schemas"
+    hidden = True
+
+    @override
+    def run(self, parsed_args: argparse.Namespace) -> None:
+        raise errors.RemovedCommand(removed_command=self.name, new_command=super().name)
 
 
 class StoreEditConfdbSchemaCommand(craft_application.commands.AppCommand):
     """Edit a confdb schema."""
 
     name = "edit-confdb-schema"
-    help_msg = "Edit or create a confdb-schema"
+    help_msg = "Edit a confdb-schema"
     overview = textwrap.dedent(
         """
         Edit a confdb schema.
 
-        If the confdb schema does not exist, then a new confdb schema will be created.
+        If the confdb schema does not exist, then a new one is created.
 
         If a key name is not provided, the default key is used.
 
         The account ID of the authenticated account can be determined with the
-        ``snapcraft whoami`` command.
+        'snapcraft whoami' command.
 
-        Use the ``list-confdb-schemas`` command to view existing confdb schemas.
+        Use the 'confdb-schemas' command to view existing confdb schemas.
         """
     )
-    _services: services.SnapcraftServiceFactory  # type: ignore[reportIncompatibleVariableOverride]
 
     @override
     def fill_parser(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
             "account_id",
             metavar="account-id",
-            help="The account ID of the confb schema to edit",
+            help="The account ID of the confdb schema to edit",
         )
         parser.add_argument(
-            "name", metavar="name", help="Name of the confb schema to edit"
+            "name", metavar="name", help="Name of the confdb schema to edit"
         )
         parser.add_argument(
-            "--key-name", metavar="key-name", help="Key used to sign the confb schema"
+            "--key-name", metavar="key-name", help="Key used to sign the confdb schema"
         )
 
     @override
     def run(self, parsed_args: argparse.Namespace):
-        self._services.confdb_schemas.edit_assertion(
+        services_factory = cast(services.SnapcraftServiceFactory, self._services)
+        services_factory.confdb_schemas.edit_assertion(
             name=parsed_args.name,
             account_id=parsed_args.account_id,
             key_name=parsed_args.key_name,
