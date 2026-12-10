@@ -8,4 +8,3 @@
 set -e
 apt update
 exec /bin/snapcraft "$@"
-

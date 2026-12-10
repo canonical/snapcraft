@@ -5,14 +5,14 @@ on:
     branches:
       - main
     paths:
-      - 'rocks/**'
-      - '.github/workflows/build-rock.yaml'
+      - "rocks/**"
+      - ".github/workflows/build-rock.yaml"
   push:
     branches:
       - main
     paths:
-      - 'rocks/**'
-      - '.github/workflows/build-rock.yaml'
+      - "rocks/**"
+      - ".github/workflows/build-rock.yaml"
 
 jobs:
   build-and-test-rock:
@@ -63,7 +63,6 @@ jobs:
         with:
           name: snapcraft-${{ matrix.rock }}-${{ matrix.arch }}-rock
           path: rocks/${{ matrix.rock }}/*.rock
-
 
   publish-rock:
     name: publish-rock (${{ matrix.rock }})

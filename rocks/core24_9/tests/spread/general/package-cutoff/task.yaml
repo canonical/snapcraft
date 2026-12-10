@@ -1,6 +1,5 @@
 summary: Test package cutoff due to base snap
 
-
 execute: |
   # pack the snap
   run_snapcraft pack

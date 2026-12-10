@@ -10,9 +10,9 @@ sed --in-place='' "s/SNAPCRAFT_BUILD_BASE/$SNAPCRAFT_BUILD_BASE/" snap/snapcraft
 # so that snapcraft can reach the snap store and other remote services.
 docker_args=()
 for var in HTTP_PROXY http_proxy HTTPS_PROXY https_proxy NO_PROXY no_proxy; do
-  if [ -n "${!var:-}" ]; then
-    docker_args+=(--env "$var=${!var}")
-  fi
+    if [ -n "${!var:-}" ]; then
+        docker_args+=(--env "$var=${!var}")
+    fi
 done
 
 docker run --rm "${docker_args[@]}" -v "$PWD":/project snapcraft-rock:latest "$@"

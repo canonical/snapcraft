@@ -117,7 +117,7 @@ parts:
     plugin: autotools
     source: https://github.com/snapcore/patchelf
     source-type: git
-    source-branch: '0.9+snapcraft'
+    source-branch: "0.9+snapcraft"
     autotools-configure-parameters:
       - --prefix=/
     build-attributes:

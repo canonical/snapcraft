@@ -3,8 +3,8 @@
 name: package-cutoff
 base: SNAPCRAFT_BASE
 build-base: SNAPCRAFT_BUILD_BASE
-version: '1.0'
-summary: 'test'
+version: "1.0"
+summary: "test"
 description: test
 grade: devel
 confinement: devmode
