@@ -9,9 +9,15 @@ on:
 
 jobs:
   policy:
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
     uses: canonical/starflow/.github/workflows/policy.yaml@main
   python-scans:
     name: Security scan
+    permissions:
+      contents: read
     uses: canonical/starflow/.github/workflows/scan-python.yaml@main
     with:
       # 1. requirements-noble.txt can't build on jammy
