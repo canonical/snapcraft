@@ -43,8 +43,7 @@ dependencies = [
     "requests-toolbelt",
     "requests-unixsocket2",
     "requests>=2.32.4",
-    # setuptools >= 80.9 has a noisy warning about pkg_resources
-    "setuptools>=69.0,<80.9.0",
+    "setuptools~=84.2.1",
     "simplejson",
     "snap-helpers",
     "tabulate",
@@ -83,7 +82,9 @@ dev = [
     "pyinstaller ; sys_platform == 'win32'",
     "pymacaroons",
     "pyramid",
-    "pytest",
+    # pytest 9.2 breaks monkeypatch teardown on proxy objects (e.g. the
+    # legacy fake servers' Repository patches).
+    "pytest>=9.0.3,<9.2",
     "pytest-cov",
     "pytest-check",
     "pytest-mock",
