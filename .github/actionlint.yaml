@@ -16,8 +16,10 @@ self-hosted-runner:
     - noble
     - resolute
     - ubuntu-26.04
+    - ubuntu-26.04-arm
     # Sizes
     - medium
+    - generic
     - large
     - xlarge
     - 2xlarge

@@ -1,6 +1,9 @@
 name: snapcraft-core24
 base: ubuntu@24.04
-version: 9.2.1
+
+# Get the version from the Snapcraft source.
+adopt-info: snapcraft
+
 summary: Package, distribute, and update any app for Linux and IoT.
 description: |
   Snapcraft is the command-line build tool for packaging and distributing software and apps in the snap container format.
@@ -21,8 +24,8 @@ parts:
   snapcraft:
     # The uv plugin can't be used until https://github.com/canonical/rockcraft/issues/889 is resolved.
     plugin: python
-    source: https://github.com/snapcore/snapcraft.git
-    source-tag: ${CRAFT_PROJECT_VERSION}
+    # Build the Snapcraft source that lives in this repository.
+    source: ../..
     python-requirements:
       - uv-requirements.txt
     overlay-packages:
@@ -46,6 +49,13 @@ parts:
       # omitted because uv can't hash the wheels from that index.
       uv export --no-dev --no-emit-workspace --no-hashes --group dev-noble --emit-index-url --output-file uv-requirements.txt
       craftctl default
+      # Get the version verbatim from the built Snapcraft package.
+      version="$(sed -n 's/^Version: //p' "${CRAFT_PART_INSTALL}"/lib/python3*/site-packages/snapcraft-*.dist-info/METADATA | head -n1)"
+      if [ -z "$version" ]; then
+        echo "Failed to get the version for Snapcraft." >&2
+        exit 1
+      fi
+      craftctl set version="$version"
     organize:
       # Put snapcraftctl and craftctl into its own directory that can be included in the PATH
       # without including other binaries.

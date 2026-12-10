@@ -16,12 +16,12 @@ following tags:
 
 The sources and tests for the rocks live in the ``rocks/`` directory:
 
-* `rocks/core22_9 <https://github.com/canonical/snapcraft-rocks/tree/main/rocks/core22_9>`_
-* `rocks/core24_9 <https://github.com/canonical/snapcraft-rocks/tree/main/rocks/core24_9>`_
-* `rocks/core26_9 <https://github.com/canonical/snapcraft-rocks/tree/main/rocks/core26_9>`_
+* `rocks/core22_9 <https://github.com/canonical/snapcraft/tree/main/rocks/core22_9>`_
+* `rocks/core24_9 <https://github.com/canonical/snapcraft/tree/main/rocks/core24_9>`_
+* `rocks/core26_9 <https://github.com/canonical/snapcraft/tree/main/rocks/core26_9>`_
 
 The built container images are published at
-https://github.com/canonical/snapcraft-rocks/pkgs/container/snapcraft.
+https://github.com/canonical/snapcraft/pkgs/container/snapcraft.
 
 
 Usage
@@ -61,8 +61,8 @@ snaps for different cores. Each rock lives in a self-contained directory under
 ``24``) and ``Y`` is a major version of Snapcraft (like ``9``).
 
 For example, ``rocks/core26_9`` contains the Rockcraft project to create a rock
-containing the latest stable version of Snapcraft 9, used to create snaps
-targeting ``core26``.
+containing Snapcraft 9 built from this repository's source, used to create
+snaps targeting ``core26``.
 
 Supported versions
 ~~~~~~~~~~~~~~~~~~
@@ -113,7 +113,8 @@ Snapcraft as described in the `Usage`_ section above.
 Publishing
 ~~~~~~~~~~
 
-Rocks are published by CI on every push to ``main``. Each rock is published as a
-multi-architecture image to the GitHub Container Registry with a tag of the form
-``<snapcraft-version-series>_<core>``, derived from the directory name. For
-example, ``rocks/core26_9`` publishes ``ghcr.io/canonical/snapcraft:9_core26``.
+Rocks are published by CI when a version tag is pushed to the repository.
+Each rock is published as a multi-architecture image to the GitHub Container
+Registry with a tag of the form ``<snapcraft-version-series>_<core>``, derived
+from the directory name. For example, ``rocks/core26_9`` publishes
+``ghcr.io/canonical/snapcraft:9_core26``.

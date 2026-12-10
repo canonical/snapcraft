@@ -13,6 +13,12 @@ on:
     paths:
       - "rocks/**"
       - ".github/workflows/build-rock.yaml"
+    # Pushing a 9.x tag will publish the rocks.
+    tags:
+      - "9.*"
+
+permissions:
+  contents: read
 
 jobs:
   build-and-test-rock:
@@ -41,22 +47,28 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Rockcraft
-        # follows main to test our own actions
-        uses: canonical/craft-actions/rockcraft/setup@main
         with:
-          channel: candidate
+          # needed to get the correct version of Snapcraft
+          fetch-depth: 0
+          persist-credentials: false
 
-      # craft-actions/rockcraft/pack doesn't work with 'test' (craft-actions#162)
+      # follows main for early testing of our craft-actions
       - name: Build and test rock
         if: matrix.arch == 'amd64'
-        run: rockcraft test
+        uses: canonical/craft-actions/rockcraft/pack@main
+        with:
+          # follows candidate for early testing of Rockcraft
+          channel: candidate
+          path: rocks/${{ matrix.rock }}
+          test: true
 
       # the test suite fails on non-amd64 (snapcraft#6597)
       - name: Build rock
         if: matrix.arch != 'amd64'
-        run: rockcraft pack
+        uses: canonical/craft-actions/rockcraft/pack@main
+        with:
+          channel: candidate
+          path: rocks/${{ matrix.rock }}
 
       - name: Upload rock
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -68,8 +80,8 @@ jobs:
     name: publish-rock (${{ matrix.rock }})
     runs-on: [self-hosted, amd64, medium, generic]
     needs: [build-and-test-rock]
-    # Not on pull requests; only when they're merged
-    if: github.event_name == 'push'
+    # Only publish when a tag is pushed.
+    if: startsWith(github.ref, 'refs/tags/')
     strategy:
       fail-fast: false
       matrix:
@@ -100,15 +112,19 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Publish rock to Github Container Registry
+        env:
+          ROCK: ${{ matrix.rock }}
+          ACTOR: ${{ github.actor }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          rockcraft.skopeo login ghcr.io -u "${{ github.actor }}" -p "${{ secrets.GITHUB_TOKEN }}"
+          rockcraft.skopeo login ghcr.io -u "$ACTOR" -p "$GH_TOKEN"
 
           set -x
 
           # Split the rock directory name ("core26_9") into core ("core26") and Snapcraft version series ("9").
-          snapcraft_core=${{ matrix.rock }}
+          snapcraft_core=${ROCK}
           snapcraft_core=${snapcraft_core%_*}
-          snapcraft_version=${{ matrix.rock }}
+          snapcraft_version=${ROCK}
           snapcraft_version=${snapcraft_version##*_}
           tag="${snapcraft_version}_${snapcraft_core}"
           target_image="ghcr.io/${{github.repository_owner}}/snapcraft"
@@ -119,7 +135,7 @@ jobs:
           declare -a digests=()
           for rock in *.rock; do
             digest=$(rockcraft.skopeo --insecure-policy inspect "oci-archive:${rock}" --format "{{ .Digest }}")
-            digests+=($digest)
+            digests+=("$digest")
             source_rock="oci-archive:${rock}"
             dest_image="docker://${target_image}@${digest}"
 

@@ -76,6 +76,6 @@ without needing to use sudo.
 
 While destructive mode can be used in CI to save time, using an OCI image or a LXD
 container is recommended. See `snapcraft rocks
-<https://github.com/canonical/snapcraft-rocks>`_ for OCI images that can be used with
-Docker to build snaps. For projects in GitHub, the `action-build
+<https://github.com/canonical/snapcraft/tree/main/rocks>`_ for OCI images that can
+be used with Docker to build snaps. For projects in GitHub, the `action-build
 <https://github.com/canonical/action-build>`_ workflow is a good option.
