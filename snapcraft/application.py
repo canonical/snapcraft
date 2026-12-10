@@ -90,8 +90,8 @@ def _get_base_warning_for_base(base: str) -> None:
         case "core22" | "core24" | "core26":
             emit.warning(
                 f"Base {base!r} is supported in Snapcraft 9.x. "
-                "It is recommended to upgrade to Snapcraft 9.x via the 'latest/stable' channel "
-                "to benefit from the latest bug fixes and performance improvements."
+                "It is recommended to update to Snapcraft 9.x via the 'latest/stable' channel "
+                "to benefit from the latest features and improvements."
             )
         case _:
             return
