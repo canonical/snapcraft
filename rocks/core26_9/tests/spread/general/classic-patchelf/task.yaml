@@ -2,6 +2,7 @@ summary: Check the building and linting of classic snaps
 
 execute: |
   # pack the snap
+  set -o pipefail
   run_snapcraft pack 2>&1 | tee output.txt
 
   # Check that the rpath was fixed
