@@ -7,6 +7,8 @@ env:
 jobs:
   diff-schema:
     runs-on: ubuntu-latest
+    env:
+      UV_PYTHON: "3.12"
 
     steps:
       - name: Checkout
