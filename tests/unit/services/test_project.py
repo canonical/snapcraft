@@ -215,3 +215,32 @@ class TestValidateLicense:
         )
         # License should always remain unchanged
         assert project.get("license") == lic
+
+
+class TestAppPreprocessProjectAssumes:
+    """The project hook resolves grammar in the root-level 'assumes' key."""
+
+    @pytest.mark.parametrize(
+        ("build_for", "expected"),
+        [
+            pytest.param("amd64", ["snapd2.55.5"], id="other-arch"),
+            pytest.param(
+                "riscv64",
+                ["snapd2.55.5", "isa-riscv64-rva23"],
+                id="target-arch",
+            ),
+        ],
+    )
+    def test_process_assumes(self, build_for: str, expected: list[str]) -> None:
+        project = {
+            "name": "test-snap",
+            "base": "core26",
+            "assumes": ["snapd2.55.5", {"to riscv64": ["isa-riscv64-rva23"]}],
+            "parts": {"p1": {"plugin": "nil"}},
+        }
+
+        Project._app_preprocess_project(
+            project, build_on="amd64", build_for=build_for, platform=build_for
+        )
+
+        assert project["assumes"] == expected

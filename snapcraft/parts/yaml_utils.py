@@ -201,6 +201,13 @@ def apply_yaml(
 
     apply_extensions(yaml_data, arch=build_on, target_arch=build_for)
 
+    # process grammar after extensions, which may append to 'assumes'
+    if assumes := yaml_data.get("assumes"):
+        craft_cli.emit.debug("Processing grammar for 'assumes'.")
+        yaml_data["assumes"] = grammar.process_assumes(
+            assumes=assumes, arch=build_on, target_arch=build_for
+        )
+
     if "parts" in yaml_data:
         yaml_data["parts"] = grammar.process_parts(
             parts_yaml_data=yaml_data["parts"], arch=build_on, target_arch=build_for

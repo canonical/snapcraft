@@ -19,3 +19,10 @@ execute: |
     echo "Grammar was not processed as expected!"
     exit 1
   fi
+
+  # verify root-level `assumes` grammar was processed
+  if [ "${BUILD_FOR}" = "amd64" ]; then
+    cat "prime/meta/snap.yaml" | yq -e '.assumes | join(",") == "snapd2.70,snapd2.71"'
+  else
+    cat "prime/meta/snap.yaml" | yq -e '.assumes | join(",") == "snapd2.70,snapd2.72"'
+  fi
