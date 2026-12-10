@@ -1,5 +1,6 @@
 rules:
   unpinned-uses:
     config:
-      policies: # Allow unpinned references to starflow.
+      policies: # Allow unpinned references to starflow and craft-actions.
         canonical/starflow/*: ref-pin
+        canonical/craft-actions/*: ref-pin

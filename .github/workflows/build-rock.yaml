@@ -1,0 +1,158 @@
+name: Build, test and publish rock
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "rocks/**"
+      - ".github/workflows/build-rock.yaml"
+  push:
+    branches:
+      - main
+    paths:
+      - "rocks/**"
+      - ".github/workflows/build-rock.yaml"
+    # Pushing a 9.x tag will publish the rocks.
+    tags:
+      - "9.*"
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test-rock:
+    name: build-and-test-rock (${{ matrix.rock }}, ${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        rock:
+          - core22_9
+          - core24_9
+          - core26_9
+        arch:
+          - amd64
+          - arm64
+        include:
+          - arch: amd64
+            runner: ubuntu-26.04
+          - arch: arm64
+            runner: ubuntu-26.04-arm
+    runs-on: ${{ matrix.runner }}
+    env:
+      ROCKCRAFT_EXPERIMENTAL_MONOREPO: "1"
+    defaults:
+      run:
+        working-directory: rocks/${{ matrix.rock }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # needed to get the correct version of Snapcraft
+          fetch-depth: 0
+          persist-credentials: false
+
+      # follows main for early testing of our craft-actions
+      - name: Build and test rock
+        if: matrix.arch == 'amd64'
+        uses: canonical/craft-actions/rockcraft/pack@main
+        with:
+          # follows candidate for early testing of Rockcraft
+          channel: candidate
+          path: rocks/${{ matrix.rock }}
+          test: true
+
+      # the test suite fails on non-amd64 (snapcraft#6597)
+      - name: Build rock
+        if: matrix.arch != 'amd64'
+        uses: canonical/craft-actions/rockcraft/pack@main
+        with:
+          channel: candidate
+          path: rocks/${{ matrix.rock }}
+
+      - name: Upload rock
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: snapcraft-${{ matrix.rock }}-${{ matrix.arch }}-rock
+          path: rocks/${{ matrix.rock }}/*.rock
+
+  publish-rock:
+    name: publish-rock (${{ matrix.rock }})
+    runs-on: [self-hosted, amd64, medium, generic]
+    needs: [build-and-test-rock]
+    # Only publish when a tag is pushed.
+    if: startsWith(github.ref, 'refs/tags/')
+    strategy:
+      fail-fast: false
+      matrix:
+        rock:
+          - core22_9
+          - core24_9
+          - core26_9
+    permissions:
+      packages: write
+      contents: read
+    steps:
+      - name: Cleanup job workspace
+        run: |
+          rm -rf "${{ github.workspace }}"
+          mkdir "${{ github.workspace }}"
+
+      - name: Download rock artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: snapcraft-${{ matrix.rock }}-*-rock
+          merge-multiple: true
+      - name: Install rockcraft
+        run: sudo snap install --classic rockcraft
+      - name: Log in to the Container registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish rock to Github Container Registry
+        env:
+          ROCK: ${{ matrix.rock }}
+          ACTOR: ${{ github.actor }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          rockcraft.skopeo login ghcr.io -u "$ACTOR" -p "$GH_TOKEN"
+
+          set -x
+
+          # Split the rock directory name ("core26_9") into core ("core26") and Snapcraft version series ("9").
+          snapcraft_core=${ROCK}
+          snapcraft_core=${snapcraft_core%_*}
+          snapcraft_version=${ROCK}
+          snapcraft_version=${snapcraft_version##*_}
+          tag="${snapcraft_version}_${snapcraft_core}"
+          target_image="ghcr.io/${{github.repository_owner}}/snapcraft"
+
+          multi_arch_image_name="${target_image}:${tag}"
+
+          # Upload each rock to the container registry
+          declare -a digests=()
+          for rock in *.rock; do
+            digest=$(rockcraft.skopeo --insecure-policy inspect "oci-archive:${rock}" --format "{{ .Digest }}")
+            digests+=("$digest")
+            source_rock="oci-archive:${rock}"
+            dest_image="docker://${target_image}@${digest}"
+
+            rockcraft.skopeo --insecure-policy copy "${source_rock}" "${dest_image}"
+          done
+
+          # Create and upload a multi-arch manifest
+          docker manifest rm "${multi_arch_image_name}" > /dev/null 2>&1 || true
+          args=("manifest" "create" "${multi_arch_image_name}")
+          for digest in "${digests[@]}"; do
+              args+=(--amend "${target_image}@${digest}")
+          done
+          docker "${args[@]}"
+          manifest=$(docker manifest push "${multi_arch_image_name}")
+
+          echo "Image is available at ${target_image}"
+          echo "Manifest digest: ${manifest}"
+
+          echo "Published image: ${multi_arch_image_name}" >> "${GITHUB_STEP_SUMMARY}"
+          echo "Manifest: ${manifest}" >> "${GITHUB_STEP_SUMMARY}"

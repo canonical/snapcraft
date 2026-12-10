@@ -167,4 +167,4 @@ This snippet will build a bare base snap inside an Ubuntu 26.04 build
 environment.
 
 
-.. _`Snapcraft rocks`: https://github.com/canonical/snapcraft-rocks
+.. _`Snapcraft rocks`: https://github.com/canonical/snapcraft/tree/main/rocks
