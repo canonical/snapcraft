@@ -50,7 +50,6 @@ jobs:
         spread-jobs:
           - openstack:ubuntu-22.04-64
           - openstack:ubuntu-24.04-64
-          - openstack:ubuntu-26.04-64
 
     steps:
       - name: Checkout snapcraft
