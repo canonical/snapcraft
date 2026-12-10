@@ -59,10 +59,12 @@ combinations = [
 
 
 @pytest.mark.usefixtures("memory_keyring")
-@pytest.mark.parametrize("combo,", combinations)
+@pytest.mark.parametrize("combo", [pytest.param(combo) for combo in combinations])
 @pytest.mark.parametrize("verbosity", [[], ["--verbosity", "trace"]])
 @pytest.mark.parametrize("subcommand", ["validation-sets", "list-validation-sets"])
-def test_no_sets(click_run, fake_dashboard_get_validation_sets, combo, verbosity, subcommand):
+def test_no_sets(
+    click_run, fake_dashboard_get_validation_sets, combo, verbosity, subcommand
+):
     cmd = [subcommand, *verbosity]
     if combo["name"] is not None:
         cmd.extend(["--name", combo["name"]])
