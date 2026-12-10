@@ -35,16 +35,6 @@ _KEYS = [
 _SCALAR_VALUES = ["source"]
 
 
-def _build_processor(*, arch: str, target_arch: str) -> GrammarProcessor:
-    """Build a grammar processor."""
-
-    def self_check(value: Any) -> bool:
-        return value == value  # noqa: PLR0124 (comparison-with-itself)
-
-    # TODO: make checker optional in craft-grammar.
-    return GrammarProcessor(arch=arch, target_arch=target_arch, checker=self_check)
-
-
 def process_part(
     *, part_yaml_data: dict[str, Any], processor: GrammarProcessor
 ) -> dict[str, Any]:
@@ -79,7 +69,7 @@ def process_parts(
     :param yaml_data: unprocessed snapcraft.yaml.
     :returns: process snapcraft.yaml.
     """
-    processor = _build_processor(arch=arch, target_arch=target_arch)
+    processor = GrammarProcessor(arch=arch, target_arch=target_arch)
 
     for part in parts_yaml_data.values():
         process_part(part_yaml_data=part, processor=processor)
@@ -103,7 +93,7 @@ def process_assumes(*, assumes: Any, arch: str, target_arch: str) -> Any:
     ):
         return assumes
 
-    processor = _build_processor(arch=arch, target_arch=target_arch)
+    processor = GrammarProcessor(arch=arch, target_arch=target_arch)
 
     try:
         return processor.process(grammar=assumes)
