@@ -30,7 +30,9 @@ dependencies = [
     # Pygit2 and libgit2 need to match versions.
     # Further info: https://www.pygit2.org/install.html#version-numbers
     # 1.18 is the last minor version that supports Python 3.10
-    "pygit2~=1.18.2",
+    "pygit2>=1.18.2,<1.19.0; python_version<'3.14'",
+    # 1.19+ ships wheels for Python 3.14 (Ubuntu 26.04 and core26)
+    "pygit2>=1.19.0,<1.21.0; python_version>='3.14'",
     # Snapcraft directly only cares about pylxd on Linux. However, as a note for
     # packagers: As of 3.1.0, craft-providers depends on pylxd on all platforms.
     # If we drop the direct dependency we will remove the following line, but pylxd
