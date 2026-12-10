@@ -82,7 +82,6 @@ extensions = [
     "sphinx_toolbox.collapse",
     "sphinx.ext.ifconfig",
     "sphinx.ext.intersphinx",
-    "sphinxcontrib.details.directive",
     "sphinxext.rediraffe",
     "pydantic_kitbash",
 ]
