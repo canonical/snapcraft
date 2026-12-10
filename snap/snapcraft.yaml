@@ -10,7 +10,7 @@ description: |
   It solves the problems of dependency management and architecture support by bundling all of a software’s libraries into the container itself, and provides a way to package any app, program, toolkit, or library for all major Linux distributions and IoT devices.
 
   Snapcraft is for developers, package maintainers, fleet administrators, and hobbyists who are interested in publishing snaps for Linux and IoT devices.
-adopt-info: snapcraft
+adopt-info: snapcraft-app
 confinement: classic
 license: GPL-3.0
 assumes:
@@ -201,7 +201,9 @@ parts:
     organize:
       "usr/lib/python3/dist-packages/*": "lib/python3.12/site-packages/"
 
-  snapcraft:
+  # Named 'snapcraft-app' to avoid conflicting with the internal 'snapcraft/core'
+  # part that Snapcraft 9.x generates from top-level build-packages and build-snaps.
+  snapcraft-app:
     source: .
     plugin: uv
     organize:
@@ -254,7 +256,7 @@ parts:
       - libexec/snapcraft/chisel
 
   completion-script:
-    after: [snapcraft]
+    after: [snapcraft-app]
     plugin: nil
     build-environment:
       - PYTHONPATH: $CRAFT_STAGE/lib/python3.12/site-packages
