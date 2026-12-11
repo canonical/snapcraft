@@ -424,9 +424,8 @@ def test_get_base_warning_for_base_emits_message(emitter, base):
     application._get_base_warning_for_base(base)
 
     emitter.assert_warning(
-        f"Base {base!r} is supported in Snapcraft 9.x. "
-        "It is recommended to update to Snapcraft 9.x via the 'latest/stable' channel "
-        "to benefit from the latest features and improvements."
+        f"Snapcraft 9 is recommended when crafting {base} snaps. "
+        "Update to Snapcraft 9 for the latest features and improvements."
     )
 
 
