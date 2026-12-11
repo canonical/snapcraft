@@ -475,6 +475,10 @@ def fake_services(
     )
     services.SnapcraftServiceFactory.register("provider", fake_provider_service_class)
     services.SnapcraftServiceFactory.register("build_plan", BuildPlan)
+    # Use the real extension service; it has no external interactions.
+    services.SnapcraftServiceFactory.register(
+        "extension", "ExtensionService", module="snapcraft.services.extension"
+    )
 
     factory = SnapcraftServiceFactory(app=APP_METADATA)
 
