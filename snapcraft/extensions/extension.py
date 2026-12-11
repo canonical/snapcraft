@@ -16,23 +16,31 @@
 
 """Extension base class definition."""
 
-import abc
+import copy
 import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, final
+from typing import Any
 
+from craft_application.extensions import Extension as CraftExtension
+from craft_application.extensions import merge_snippet
 from craft_cli import emit
+from typing_extensions import override
 
 from snapcraft import errors
 
 
-class Extension(abc.ABC):
+class Extension(CraftExtension):
     """Extension is the class from which all extensions inherit.
 
     Extensions have the ability to add snippets to apps, parts, and indeed add new parts
     to a given snapcraft.yaml.
+
+    In addition to the snippets provided by
+    :class:`craft_application.extensions.Extension`, Snapcraft extensions can
+    provide an app snippet through :meth:`get_app_snippet`, which is merged into
+    the apps that declared the extension.
 
     :param yaml_data: Loaded snapcraft.yaml data.
     :param arch: the host architecture.
@@ -40,74 +48,121 @@ class Extension(abc.ABC):
     """
 
     def __init__(
-        self, *, yaml_data: dict[str, Any], arch: str, target_arch: str
+        self,
+        *,
+        project_root: Path | None = None,
+        yaml_data: dict[str, Any],
+        extension_name: str = "",
+        app_name: str = "snapcraft",
+        platform: str | None = None,
+        arch: str | None = None,
+        target_arch: str | None = None,
     ) -> None:
-        """Create a new Extension."""
-        self.yaml_data = yaml_data
+        """Create a new Extension.
+
+        ``extension_name`` defaults to the class name for backwards
+        compatibility with extensions and tests that don't provide it; the
+        extension applier always passes it explicitly.
+        """
+        if not extension_name:
+            extension_name = type(self).__name__
+        super().__init__(
+            project_root=project_root or Path(),
+            yaml_data=yaml_data,
+            extension_name=extension_name,
+            app_name=app_name,
+            platform=platform,
+        )
         self.arch = arch
         self.target_arch = target_arch
+        # The names of the apps that declared this extension. Set by the
+        # extension applier before ``apply()`` is called.
+        self._app_names: set[str] = set()
 
     @staticmethod
-    @abc.abstractmethod
-    def get_supported_bases() -> tuple[str, ...]:
+    @override
+    def get_supported_bases() -> Sequence[str]:
         """Return a tuple of supported bases."""
+        return ()
 
     @staticmethod
-    @abc.abstractmethod
-    def get_supported_confinement() -> tuple[str, ...]:
-        """Return a tuple of supported confinement settings."""
-
-    @staticmethod
-    @abc.abstractmethod
+    @override
     def is_experimental(base: str | None) -> bool:
         """Return whether or not this extension is unstable for given base."""
+        return False
 
-    @abc.abstractmethod
-    def get_root_snippet(self) -> dict[str, Any]:
-        """Return the root snippet to apply."""
+    @staticmethod
+    def get_supported_confinement() -> tuple[str, ...]:
+        """Return a tuple of supported confinement settings."""
+        return ()
 
-    @abc.abstractmethod
     def get_app_snippet(self, *, app_name: str) -> dict[str, Any]:
         """Return the app snippet to apply.
 
         :param app_name: the name of the app where the snippet will be applied
         """
+        del app_name
+        return {}
 
-    @abc.abstractmethod
-    def get_part_snippet(self, *, plugin_name: str) -> dict[str, Any]:
-        """Return the part snippet to apply to existing parts."""
+    def get_part_snippet(
+        self,
+        *,
+        part_name: str = "",
+        plugin_name: str | None = None,
+    ) -> dict[str, Any]:
+        """Return the part snippet to apply to existing parts.
 
-    @abc.abstractmethod
-    def get_parts_snippet(self) -> dict[str, Any]:
-        """Return the parts to add to parts."""
+        ``part_name`` is provided by the craft-application extension
+        mechanism; extensions that don't need it can ignore it.
 
-    @final
-    def validate(self, extension_name: str):
+        :param part_name: the name of the part where the snippet will be applied
+        :param plugin_name: the name of the plugin the part uses
+        """
+        del part_name, plugin_name
+        return {}
+
+    @override
+    def apply(self, yaml_data: dict[str, Any]) -> None:
+        """Apply this extension to the project data, in place."""
+        super().apply(yaml_data)
+
+        # Apply the app-specific components of the extension to the apps that
+        # declared it.
+        apps = yaml_data.get("apps")
+        if not isinstance(apps, dict):
+            return
+        for app_name in sorted(self._app_names):
+            app_definition = apps.get(app_name)
+            if not isinstance(app_definition, dict):
+                continue
+            # Merge into a copy, as apps can share a mapping through a YAML alias.
+            app_copy = copy.deepcopy(app_definition)
+            for key, value in self.get_app_snippet(app_name=app_name).items():
+                app_copy[key] = merge_snippet(app_copy.get(key), value)
+            apps[app_name] = app_copy
+
+    @override
+    def _validate(self) -> None:
         """Validate that the extension can be used with the current project.
 
-        :param extension_name: the name of the extension being parsed.
-        :raises errors.ExtensionError: if the extension is incompatible with the project.
+        :raises errors.ExtensionError: if the extension is incompatible with
+            the project.
         """
-        base: str = self.yaml_data["base"]
+        base: str | None = self.yaml_data.get("base")
         confinement: str | None = self.yaml_data.get("confinement")
 
         if self.is_experimental(base) and not os.getenv(
             "SNAPCRAFT_ENABLE_EXPERIMENTAL_EXTENSIONS"
         ):
             raise errors.ExtensionError(
-                f"Extension is experimental: {extension_name!r}",
+                f"Extension is experimental: {self.extension_name!r}",
                 docs_url="https://documentation.ubuntu.com/snapcraft/stable/reference/extensions",
             )
 
         if self.is_experimental(base):
             emit.progress(
-                f"*EXPERIMENTAL* extension {extension_name!r} enabled",
+                f"*EXPERIMENTAL* extension {self.extension_name!r} enabled",
                 permanent=True,
-            )
-
-        if base not in self.get_supported_bases():
-            raise errors.ExtensionError(
-                f"Extension {extension_name!r} does not support base: {base!r}"
             )
 
         if (
@@ -115,18 +170,8 @@ class Extension(abc.ABC):
             and confinement not in self.get_supported_confinement()
         ):
             raise errors.ExtensionError(
-                f"Extension {extension_name!r} does not support confinement {confinement!r}"
-            )
-
-        invalid_parts = [
-            p
-            for p in self.get_parts_snippet()
-            if not p.startswith(f"{extension_name}/")
-        ]
-        if invalid_parts:
-            raise ValueError(
-                f"Extension has invalid part names: {invalid_parts!r}. "
-                "Format is <extension-name>/<part-name>"
+                f"Extension {self.extension_name!r} does not support confinement "
+                f"{confinement!r}"
             )
 
 
@@ -152,10 +197,10 @@ def append_to_env(env_variable: str, paths: Sequence[str], separator: str = ":")
 def prepend_to_env(
     env_variable: str, paths: Sequence[str], separator: str = ":"
 ) -> str:
-    """Return a string for env_variable with one of more paths prepended.
+    """Return a string for env_variable with one or more paths prepended.
 
     :param env_variable: the variable to operate on.
-    :param paths: one or more paths to append.
+    :param paths: one or more paths to prepend.
     :param separator: the separator to use.
     :returns: a shell string where one or more paths are prepended
                   before env_variable. The code takes into account the case

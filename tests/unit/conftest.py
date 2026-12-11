@@ -134,7 +134,9 @@ def fake_extension():
         def get_app_snippet(self, *, app_name: str) -> dict[str, Any]:
             return {"plugs": ["fake-plug"]}
 
-        def get_part_snippet(self, *, plugin_name: str) -> dict[str, Any]:
+        def get_part_snippet(
+            self, *, part_name: str, plugin_name: str
+        ) -> dict[str, Any]:
             if plugin_name == "catkin":
                 return {}
 
@@ -173,7 +175,9 @@ def fake_extension_extra():
         def get_app_snippet(self, *, app_name: str) -> dict[str, Any]:
             return {"plugs": ["fake-plug", "fake-plug-extra"]}
 
-        def get_part_snippet(self, *, plugin_name: str) -> dict[str, Any]:
+        def get_part_snippet(
+            self, *, part_name: str, plugin_name: str
+        ) -> dict[str, Any]:
             return {"after": ["fake-extension-extra/fake-part"]}
 
         def get_parts_snippet(self) -> dict[str, Any]:
@@ -207,7 +211,9 @@ def fake_extension_invalid_parts():
         def get_app_snippet(self, *, app_name: str) -> dict[str, Any]:
             return {"plugs": ["fake-plug"]}
 
-        def get_part_snippet(self, *, plugin_name: str) -> dict[str, Any]:
+        def get_part_snippet(
+            self, *, part_name: str, plugin_name: str
+        ) -> dict[str, Any]:
             return {"after": ["fake-extension/fake-part"]}
 
         def get_parts_snippet(self) -> dict[str, Any]:
@@ -243,7 +249,9 @@ def fake_extension_experimental():
         def get_app_snippet(self, *, app_name: str) -> dict[str, Any]:
             return {}
 
-        def get_part_snippet(self, *, plugin_name: str) -> dict[str, Any]:
+        def get_part_snippet(
+            self, *, part_name: str, plugin_name: str
+        ) -> dict[str, Any]:
             return {}
 
         def get_parts_snippet(self) -> dict[str, Any]:

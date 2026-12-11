@@ -176,7 +176,7 @@ def test_apply_extension_wrong_base():
 
     assert (
         str(raised.value)
-        == "Extension 'fake-extension' does not support base: 'core20'"
+        == "Extension 'fake-extension' does not support base 'core20'."
     )
 
 
@@ -215,12 +215,12 @@ def test_apply_extension_invalid_parts():
         },
     }
 
-    with pytest.raises(ValueError) as raised:
+    with pytest.raises(errors.ExtensionError) as raised:
         extensions.apply_extensions(yaml_data, arch="amd64", target_arch="amd64")
 
     assert str(raised.value) == (
-        "Extension has invalid part names: ['fake-part', 'fake-part-2']. "
-        "Format is <extension-name>/<part-name>"
+        "Extension 'fake-extension-invalid-parts' defines invalid part names: "
+        "'fake-part', 'fake-part-2'."
     )
 
 

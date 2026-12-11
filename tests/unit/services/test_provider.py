@@ -26,9 +26,12 @@ def test_provider(fake_services, monkeypatch):
         DEFAULT_FORWARD_ENVIRONMENT_VARIABLES
     )
     for variable in variables:
-        monkeypatch.setenv(variable, f"{variable}-test-value")
+        # Booleans backed by a config item need a valid boolean value.
+        value = "1" if variable.endswith("_EXTENSIONS") else f"{variable}-test-value"
+        monkeypatch.setenv(variable, value)
 
     provider_service = fake_services.get("provider")
 
     for variable in variables:
-        assert provider_service.environment[variable] == f"{variable}-test-value"
+        value = "1" if variable.endswith("_EXTENSIONS") else f"{variable}-test-value"
+        assert provider_service.environment[variable] == value

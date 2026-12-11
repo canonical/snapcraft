@@ -54,6 +54,17 @@ Progressive releases can now be paused by passing the ``--pause`` flag to the
 :ref:`release command <ref_commands_release>`. The
 :ref:`how-to-manage-revisions-and-releases` details this flag's usage.
 
+Extensions now use craft-application's extension mechanism
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Extensions are now based on the shared
+``craft_application.extensions.Extension`` class and applied through the
+craft-application ``ExtensionService``, the same mechanism used by the other
+craft applications. There is no change for projects: extensions still apply the
+same snippets, are still declared per app in ``snapcraft.yaml``, and external
+extensions can still register themselves with
+``snapcraft.extensions.register()``.
+
 
 Performance improvements
 ------------------------

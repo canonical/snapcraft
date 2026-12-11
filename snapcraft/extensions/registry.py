@@ -14,98 +14,49 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-"""Extension registry."""
+"""Extension registry.
 
-from typing import TYPE_CHECKING
+Backed by the craft-application ``ExtensionService``, which is the single
+registry of extensions for all craft applications.
+"""
+
+from typing import cast
+
+from craft_application.services import ExtensionService
 
 from snapcraft import errors
 
-from .dotnet8 import Dotnet8Extension
-from .dotnet9 import Dotnet9Extension
-from .dotnet10 import Dotnet10Extension
-from .dotnet11 import Dotnet11Extension
-from .env_injector import EnvInjector
-from .gnome import GNOME
-from .gpu_extension import GPUExtension
-from .kde_neon import KDENeon
-from .kde_neon_6 import KDENeon6
-from .kde_neon_qt6 import KDENeonQt6
-from .ros2_humble import ROS2HumbleExtension
-from .ros2_humble_desktop import ROS2HumbleDesktopExtension
-from .ros2_humble_ros_base import ROS2HumbleRosBaseExtension
-from .ros2_humble_ros_core import ROS2HumbleRosCoreExtension
-from .ros2_jazzy import ROS2JazzyExtension
-from .ros2_jazzy_desktop import ROS2JazzyDesktopExtension
-from .ros2_jazzy_ros_base import ROS2JazzyRosBaseExtension
-from .ros2_jazzy_ros_core import ROS2JazzyRosCoreExtension
-from .ros2_lyrical import ROS2LyricalExtension
-from .ros2_lyrical_desktop import ROS2LyricalDesktopExtension
-from .ros2_lyrical_ros_base import ROS2LyricalRosBaseExtension
-from .ros2_lyrical_ros_core import ROS2LyricalRosCoreExtension
-
-if TYPE_CHECKING:
-    from .extension import Extension
-
-    ExtensionType = type[Extension]
-
-_EXTENSIONS: dict[str, "ExtensionType"] = {
-    "dotnet8": Dotnet8Extension,
-    "dotnet9": Dotnet9Extension,
-    "dotnet10": Dotnet10Extension,
-    "dotnet11": Dotnet11Extension,
-    "env-injector": EnvInjector,
-    "gnome": GNOME,
-    "gpu": GPUExtension,
-    "ros2-humble": ROS2HumbleExtension,
-    "ros2-humble-ros-core": ROS2HumbleRosCoreExtension,
-    "ros2-humble-ros-base": ROS2HumbleRosBaseExtension,
-    "ros2-humble-desktop": ROS2HumbleDesktopExtension,
-    "ros2-jazzy": ROS2JazzyExtension,
-    "ros2-jazzy-ros-core": ROS2JazzyRosCoreExtension,
-    "ros2-jazzy-ros-base": ROS2JazzyRosBaseExtension,
-    "ros2-jazzy-desktop": ROS2JazzyDesktopExtension,
-    "ros2-lyrical": ROS2LyricalExtension,
-    "ros2-lyrical-ros-core": ROS2LyricalRosCoreExtension,
-    "ros2-lyrical-ros-base": ROS2LyricalRosBaseExtension,
-    "ros2-lyrical-desktop": ROS2LyricalDesktopExtension,
-    "kde-neon": KDENeon,
-    "kde-neon-6": KDENeon6,
-    "kde-neon-qt6": KDENeonQt6,
-}
+from .extension import Extension
 
 
 def get_extension_names() -> list[str]:
-    """Obtain a extension class given the name.
+    """Obtain the list of available extensions, in registration order.
 
-    :param name: The extension name.
     :return: The list of available extensions.
-    :raises ExtensionError: If the extension name is invalid.
     """
-    return list(_EXTENSIONS.keys())
+    return list(ExtensionService._extension_classes)
 
 
-def get_extension_class(extension_name: str) -> "ExtensionType":
-    """Obtain a extension class given the name.
+def get_extension_class(extension_name: str) -> type[Extension]:
+    """Obtain an extension class given the name.
 
-    :param name: The extension name.
+    :param extension_name: The extension name.
     :return: The extension class.
     :raises ExtensionError: If the extension name is invalid.
     """
-    try:
-        return _EXTENSIONS[extension_name]
-    except KeyError as key_error:
-        raise errors.ExtensionError(
-            f"Extension {extension_name!r} does not exist"
-        ) from key_error
+    if extension_name not in ExtensionService._extension_classes:
+        raise errors.ExtensionError(f"Extension {extension_name!r} does not exist")
+    extension_class = ExtensionService.get_extension_class(extension_name)
+    return cast("type[Extension]", extension_class)
 
 
-def register(extension_name: str, extension_class: "ExtensionType") -> None:
+def register(extension_name: str, extension_class: type[Extension]) -> None:
     """Register extension.
 
     :param extension_name: the name to register.
     :param extension_class: the Extension implementation.
     """
-    _EXTENSIONS[extension_name] = extension_class
+    ExtensionService.register(extension_name, extension_class)
 
 
 def unregister(extension_name: str) -> None:
@@ -113,4 +64,60 @@ def unregister(extension_name: str) -> None:
 
     :raises KeyError: if extension_name is not registered.
     """
-    del _EXTENSIONS[extension_name]
+    ExtensionService.unregister(extension_name)
+
+
+def register_extensions() -> None:
+    """Register Snapcraft's built-in extensions with the ExtensionService.
+
+    Extensions from external projects should register themselves the same way,
+    through :func:`register` or
+    :meth:`craft_application.services.ExtensionService.register`.
+    """
+    from . import (  # noqa: PLC0415 (import-outside-top-level: avoid a cycle)
+        dotnet8,
+        dotnet9,
+        dotnet10,
+        dotnet11,
+        env_injector,
+        gnome,
+        gpu_extension,
+        kde_neon,
+        kde_neon_6,
+        kde_neon_qt6,
+        ros2_humble,
+        ros2_humble_desktop,
+        ros2_humble_ros_base,
+        ros2_humble_ros_core,
+        ros2_jazzy,
+        ros2_jazzy_desktop,
+        ros2_jazzy_ros_base,
+        ros2_jazzy_ros_core,
+        ros2_lyrical,
+        ros2_lyrical_desktop,
+        ros2_lyrical_ros_base,
+        ros2_lyrical_ros_core,
+    )
+
+    register("dotnet8", dotnet8.Dotnet8Extension)
+    register("dotnet9", dotnet9.Dotnet9Extension)
+    register("dotnet10", dotnet10.Dotnet10Extension)
+    register("dotnet11", dotnet11.Dotnet11Extension)
+    register("env-injector", env_injector.EnvInjector)
+    register("gnome", gnome.GNOME)
+    register("gpu", gpu_extension.GPUExtension)
+    register("ros2-humble", ros2_humble.ROS2HumbleExtension)
+    register("ros2-humble-ros-core", ros2_humble_ros_core.ROS2HumbleRosCoreExtension)
+    register("ros2-humble-ros-base", ros2_humble_ros_base.ROS2HumbleRosBaseExtension)
+    register("ros2-humble-desktop", ros2_humble_desktop.ROS2HumbleDesktopExtension)
+    register("ros2-jazzy", ros2_jazzy.ROS2JazzyExtension)
+    register("ros2-jazzy-ros-core", ros2_jazzy_ros_core.ROS2JazzyRosCoreExtension)
+    register("ros2-jazzy-ros-base", ros2_jazzy_ros_base.ROS2JazzyRosBaseExtension)
+    register("ros2-jazzy-desktop", ros2_jazzy_desktop.ROS2JazzyDesktopExtension)
+    register("ros2-lyrical", ros2_lyrical.ROS2LyricalExtension)
+    register("ros2-lyrical-ros-core", ros2_lyrical_ros_core.ROS2LyricalRosCoreExtension)
+    register("ros2-lyrical-ros-base", ros2_lyrical_ros_base.ROS2LyricalRosBaseExtension)
+    register("ros2-lyrical-desktop", ros2_lyrical_desktop.ROS2LyricalDesktopExtension)
+    register("kde-neon", kde_neon.KDENeon)
+    register("kde-neon-6", kde_neon_6.KDENeon6)
+    register("kde-neon-qt6", kde_neon_qt6.KDENeonQt6)
