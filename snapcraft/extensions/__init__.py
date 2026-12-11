@@ -16,13 +16,12 @@
 
 """Extension processor and related utilities."""
 
-from ._utils import apply_extensions
-from .registry import get_extension_class, get_extension_names, register, unregister
+from .registry import register_extensions
+
+# Register Snapcraft's built-in extensions on import so the registry is
+# always populated, whoever imports this package.
+register_extensions()
 
 __all__ = [
-    "get_extension_class",
-    "get_extension_names",
-    "apply_extensions",
-    "register",
-    "unregister",
+    "register_extensions",
 ]

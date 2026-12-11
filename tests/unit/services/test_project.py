@@ -231,7 +231,10 @@ class TestAppPreprocessProjectAssumes:
             ),
         ],
     )
-    def test_process_assumes(self, build_for: str, expected: list[str]) -> None:
+    def test_process_assumes(
+        self, fake_services, project_path, build_for, expected
+    ) -> None:
+        (project_path / "snapcraft.yaml").touch()
         project = {
             "name": "test-snap",
             "base": "core26",
@@ -239,7 +242,7 @@ class TestAppPreprocessProjectAssumes:
             "parts": {"p1": {"plugin": "nil"}},
         }
 
-        Project._app_preprocess_project(
+        fake_services.get("project")._app_preprocess_project(
             project, build_on="amd64", build_for=build_for, platform=build_for
         )
 

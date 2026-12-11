@@ -61,7 +61,6 @@ from snapcraft.const import (
 )
 from snapcraft.elf.elf_utils import get_arch_triplet
 from snapcraft.errors import ProjectValidationError
-from snapcraft.extensions.registry import get_extension_names
 from snapcraft.providers import SNAPCRAFT_BASE_TO_PROVIDER_BASE
 from snapcraft.utils import get_effective_base
 
@@ -1039,7 +1038,9 @@ class App(models.CraftBaseModel):
     @pydantic.field_validator("extensions")
     @classmethod
     def _validate_extensions(cls, extensions: list[str]) -> list[str]:
-        valid_extensions = set(get_extension_names())
+        from craft_application.services import ExtensionService  # noqa: PLC0415 (import-outside-top-level: avoid a cycle)
+
+        valid_extensions = set(ExtensionService.get_extension_names())
         invalid_extensions = [ext for ext in extensions if ext not in valid_extensions]
         if invalid_extensions:
             raise ValueError(

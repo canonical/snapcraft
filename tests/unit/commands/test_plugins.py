@@ -54,7 +54,7 @@ def test_registered_plugins_default(emitter, fake_app_config):
     emitter.assert_message(
         textwrap.dedent(
             """\
-            Displaying plugins available for 'core24'
+            Displaying plugins available to the current base 'core24' project
             bar
             foo"""
         )

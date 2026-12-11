@@ -243,7 +243,9 @@ class GNOME(GPUExtension):
         return snippet
 
     @override
-    def get_part_snippet(self, *, plugin_name: str) -> dict[str, Any]:
+    def get_part_snippet(
+        self, *, part_name: str = "", plugin_name: str | None = None
+    ) -> dict[str, Any]:
         sdk_snap = self.gnome_snaps.sdk
 
         return {

@@ -29,6 +29,7 @@ import craft_application.util
 import craft_store
 import pytest
 import yaml
+from craft_application.services import ExtensionService
 from craft_parts import Features, callbacks, plugins
 from craft_platforms import BuildInfo, DebianArchitecture
 from craft_providers import Executor, Provider
@@ -37,7 +38,7 @@ from pymacaroons import Caveat, Macaroon
 from typing_extensions import override
 
 from snapcraft import const, models, services
-from snapcraft.extensions import extension, register, unregister
+from snapcraft.extensions import extension
 
 
 @pytest.fixture(autouse=True)
@@ -102,6 +103,12 @@ parts:
 
 
 @pytest.fixture
+def extension_service(fake_services):
+    """The Snapcraft extension service."""
+    return fake_services.get("extension")
+
+
+@pytest.fixture
 def fake_project() -> models.Project:
     with io.StringIO(FAKE_PROJECT_YAML) as project_io:
         return models.Project.unmarshal(
@@ -134,7 +141,9 @@ def fake_extension():
         def get_app_snippet(self, *, app_name: str) -> dict[str, Any]:
             return {"plugs": ["fake-plug"]}
 
-        def get_part_snippet(self, *, plugin_name: str) -> dict[str, Any]:
+        def get_part_snippet(
+            self, *, part_name: str, plugin_name: str
+        ) -> dict[str, Any]:
             if plugin_name == "catkin":
                 return {}
 
@@ -143,9 +152,9 @@ def fake_extension():
         def get_parts_snippet(self) -> dict[str, Any]:
             return {"fake-extension/fake-part": {"plugin": "nil"}}
 
-    register("fake-extension", ExtensionImpl)
+    ExtensionService.register("fake-extension", ExtensionImpl)
     yield ExtensionImpl
-    unregister("fake-extension")
+    ExtensionService.unregister("fake-extension")
 
 
 @pytest.fixture
@@ -173,15 +182,17 @@ def fake_extension_extra():
         def get_app_snippet(self, *, app_name: str) -> dict[str, Any]:
             return {"plugs": ["fake-plug", "fake-plug-extra"]}
 
-        def get_part_snippet(self, *, plugin_name: str) -> dict[str, Any]:
+        def get_part_snippet(
+            self, *, part_name: str, plugin_name: str
+        ) -> dict[str, Any]:
             return {"after": ["fake-extension-extra/fake-part"]}
 
         def get_parts_snippet(self) -> dict[str, Any]:
             return {"fake-extension-extra/fake-part": {"plugin": "nil"}}
 
-    register("fake-extension-extra", ExtensionImpl)
+    ExtensionService.register("fake-extension-extra", ExtensionImpl)
     yield ExtensionImpl
-    unregister("fake-extension-extra")
+    ExtensionService.unregister("fake-extension-extra")
 
 
 @pytest.fixture
@@ -207,15 +218,17 @@ def fake_extension_invalid_parts():
         def get_app_snippet(self, *, app_name: str) -> dict[str, Any]:
             return {"plugs": ["fake-plug"]}
 
-        def get_part_snippet(self, *, plugin_name: str) -> dict[str, Any]:
+        def get_part_snippet(
+            self, *, part_name: str, plugin_name: str
+        ) -> dict[str, Any]:
             return {"after": ["fake-extension/fake-part"]}
 
         def get_parts_snippet(self) -> dict[str, Any]:
             return {"fake-part": {"plugin": "nil"}, "fake-part-2": {"plugin": "nil"}}
 
-    register("fake-extension-invalid-parts", ExtensionImpl)
+    ExtensionService.register("fake-extension-invalid-parts", ExtensionImpl)
     yield ExtensionImpl
-    unregister("fake-extension-invalid-parts")
+    ExtensionService.unregister("fake-extension-invalid-parts")
 
 
 @pytest.fixture
@@ -243,15 +256,17 @@ def fake_extension_experimental():
         def get_app_snippet(self, *, app_name: str) -> dict[str, Any]:
             return {}
 
-        def get_part_snippet(self, *, plugin_name: str) -> dict[str, Any]:
+        def get_part_snippet(
+            self, *, part_name: str, plugin_name: str
+        ) -> dict[str, Any]:
             return {}
 
         def get_parts_snippet(self) -> dict[str, Any]:
             return {}
 
-    register("fake-extension-experimental", ExtensionImpl)
+    ExtensionService.register("fake-extension-experimental", ExtensionImpl)
     yield ExtensionImpl
-    unregister("fake-extension-experimental")
+    ExtensionService.unregister("fake-extension-experimental")
 
 
 @pytest.fixture
@@ -444,6 +459,7 @@ def fake_services(
     fake_confdb_schemas_service_class,
     fake_validation_sets_service_class,
     project_path,
+    new_dir,
 ):
     from snapcraft.application import (  # noqa: PLC0415 (import-outside-top-level)
         APP_METADATA,
@@ -467,13 +483,17 @@ def fake_services(
     )
     services.SnapcraftServiceFactory.register("provider", fake_provider_service_class)
     services.SnapcraftServiceFactory.register("build_plan", BuildPlan)
+    # Use the real extension service; it has no external interactions.
+    services.SnapcraftServiceFactory.register(
+        "extension", "ExtensionService", module="snapcraft.services.extension"
+    )
 
     factory = SnapcraftServiceFactory(app=APP_METADATA)
 
     factory.update_kwargs(
         "lifecycle", work_dir=tmp_path, cache_dir=tmp_path / "cache", build_plan=[]
     )
-    factory.update_kwargs("project", project_dir=project_path)
+    factory.update_kwargs("project", project_dir=new_dir / "project")
     factory.update_kwargs("provider", work_dir=tmp_path)
 
     return factory
@@ -594,6 +614,12 @@ def fake_project_service_class(fake_project) -> type[services.Project]:
         # This is a final method, but we're overriding it here for convenience when
         # doing internal testing.
         def _load_raw_project(self):  # ty: ignore[override-of-final-method]
+            # Load the file the snapcraft_yaml fixture wrote, falling back to the
+            # default fake project when there is none.
+            project_file = self._project_dir / "snap/snapcraft.yaml"
+            if project_file.exists():
+                with project_file.open() as file:
+                    return craft_application.util.safe_yaml_load(file)
             return fake_project.marshal()
 
         # Don't care if the project file exists during this testing.

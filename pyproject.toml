@@ -372,3 +372,6 @@ explicit = true
 
 [tool.uv.sources]
 python-apt = { index = "python-apt-wheels" }
+# Temporary: craft-application extensions feature from canonical/craft-application#1325.
+# Remove once a craft-application release includes the extension service.
+craft-application = { path = "../craft_application-7.5.2.post257+g174ae44.d20261211-py3-none-any.whl" }

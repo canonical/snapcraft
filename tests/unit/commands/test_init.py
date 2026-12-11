@@ -57,7 +57,16 @@ def _create_command(
 @pytest.mark.parametrize("profile", [None, "simple"])
 @pytest.mark.parametrize("name", [None, "test-snap-name"])
 @pytest.mark.parametrize("project_dir", [None, "test-project-dir"])
-def test_init_default(profile, name, project_dir, emitter, valid_new_dir, mocker):
+def test_init_default(
+    fake_services,
+    extension_service,
+    profile,
+    name,
+    project_dir,
+    emitter,
+    valid_new_dir,
+    mocker,
+):
     """Test the 'snapcraft init' command."""
     if name:
         expected_name = name
@@ -76,7 +85,12 @@ def test_init_default(profile, name, project_dir, emitter, valid_new_dir, mocker
 
     assert snapcraft_yaml.exists()
     # unmarshal the snapcraft.yaml to verify its contents
-    data = apply_yaml(process_yaml(snapcraft_yaml), "amd64", "amd64")
+    data = apply_yaml(
+        process_yaml(snapcraft_yaml),
+        "amd64",
+        "amd64",
+        extension_service=extension_service,
+    )
     project = Project.unmarshal(data)
     assert project == Project.unmarshal(
         {
@@ -107,7 +121,9 @@ def test_init_default(profile, name, project_dir, emitter, valid_new_dir, mocker
     emitter.assert_message("Successfully initialised project.")
 
 
-def test_init_default_long_directory_name(emitter, tmp_path, monkeypatch, mocker):
+def test_init_default_long_directory_name(
+    fake_services, extension_service, emitter, tmp_path, monkeypatch, mocker
+):
     """Use the default project name when the directory name is too long."""
     new_dir = tmp_path / "this-working-directory-has-a-very-long-name"
     new_dir.mkdir()
@@ -119,7 +135,12 @@ def test_init_default_long_directory_name(emitter, tmp_path, monkeypatch, mocker
     app.run()
 
     assert snapcraft_yaml.exists()
-    data = apply_yaml(process_yaml(snapcraft_yaml), "amd64", "amd64")
+    data = apply_yaml(
+        process_yaml(snapcraft_yaml),
+        "amd64",
+        "amd64",
+        extension_service=extension_service,
+    )
     project = Project.unmarshal(data)
     assert project.name == "my-project"
     emitter.assert_message("Successfully initialised project.")

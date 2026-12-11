@@ -30,6 +30,7 @@ if TYPE_CHECKING:
 _SERVICES: dict[str, str] = {
     "build_plan": "BuildPlan",
     "confdb_schemas": "ConfdbSchemas",
+    "extension": "ExtensionService",
     "init": "Init",
     "lifecycle": "Lifecycle",
     "package": "Package",

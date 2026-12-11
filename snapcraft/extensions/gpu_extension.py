@@ -130,7 +130,9 @@ class GPUExtension(Extension):
         raise AssertionError(f"Unsupported base: {base}")
 
     @override
-    def get_part_snippet(self, *, plugin_name: str) -> dict[str, Any]:
+    def get_part_snippet(
+        self, *, part_name: str = "", plugin_name: str | None = None
+    ) -> dict[str, Any]:
         """Return an empty dict as GPU extension doesn't modify existing parts."""
         return {}
 
