@@ -26,9 +26,12 @@ The most basic query for a snap metric, which returns all historical data for it
 
 .. code-block:: bash
 
-    snapcraft metrics <snap-name> --name <metric-name> --format=table
+    snapcraft metrics <snap-name> --name <metric-name>
 
 Replace ``<metric-name>`` with the statistic you want.
+
+By default, the data is formatted as a table. To specify the format explicitly, pass
+``--format=table``.
 
 The returned data, if available, consists of the daily value for the metric across snap
 versions:
@@ -55,7 +58,7 @@ and ``--end`` arguments:
 
 .. code-block:: bash
 
-    snapcraft metrics <snap-name> --name <metric-name> --format=table \
+    snapcraft metrics <snap-name> --name <metric-name> \
       --start <yyyy-mm-dd> --end <yyyy-mm-dd>
 
 The length of the date range can't exceed five years, and the end date can't be in the
