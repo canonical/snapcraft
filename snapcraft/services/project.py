@@ -69,8 +69,6 @@ class Project(ProjectService):
             project,
             project_root=self.resolve_project_file_path().parent,
             platform=platform,
-            arch=build_on,
-            target_arch=build_for,
         )
         # process grammar after extensions, which may append to 'assumes'
         if assumes := project.get("assumes"):

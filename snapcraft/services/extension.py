@@ -20,16 +20,13 @@ from __future__ import annotations
 
 import copy
 import os
-from typing import TYPE_CHECKING, Any, cast
+from typing import Any
 
 from craft_application.services import extension as _ca_extension_module
 from craft_cli import emit
 from typing_extensions import override
 
 from snapcraft import errors
-
-if TYPE_CHECKING:
-    from snapcraft.extensions.extension import Extension
 
 
 class ExtensionService(_ca_extension_module.ExtensionService):
@@ -42,14 +39,12 @@ class ExtensionService(_ca_extension_module.ExtensionService):
     """
 
     @override
-    def apply_extensions(  # ty: ignore[incompatible-method-override] (Snapcraft needs the arches)
+    def apply_extensions(
         self,
         yaml_data: dict[str, Any],
         *,
         project_root: Any,
         platform: str | None,
-        arch: str,
-        target_arch: str,
     ) -> None:
         """Apply all extensions declared in the project, in place.
 
@@ -60,8 +55,6 @@ class ExtensionService(_ca_extension_module.ExtensionService):
         :param yaml_data: Loaded, unprocessed snapcraft.yaml.
         :param project_root: The directory containing the project file.
         :param platform: The name of the platform being processed, if any.
-        :param arch: The host architecture.
-        :param target_arch: The target architecture.
         :raises ExtensionError: If an extension is unknown, invalid for the
             project, or experimental and not enabled.
         """
@@ -76,15 +69,10 @@ class ExtensionService(_ca_extension_module.ExtensionService):
                 app_name=self._app.name,
                 platform=platform,
             )
-            # Snapcraft extensions additionally receive the architectures of
-            # the current build, which craft-application does not model.
-            snap_extension = cast("Extension", extension)
-            snap_extension.arch = arch
-            snap_extension.target_arch = target_arch
-            snap_extension.validate()
-            self._check_experimental(snap_extension)
+            extension.validate()
+            self._check_experimental(extension)
             emit.debug(f"Applying extension {name!r}")
-            snap_extension.apply(yaml_data)
+            extension.apply(yaml_data)
 
         # Every extension saw the declarations; now remove them.
         apps = yaml_data.get("apps", {})

@@ -211,8 +211,6 @@ def apply_yaml(
         yaml_data,
         project_root=None,
         platform=None,
-        arch=build_on,
-        target_arch=build_for,
     )
 
     # process grammar after extensions, which may append to 'assumes'

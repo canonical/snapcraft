@@ -28,8 +28,6 @@ from snapcraft.extensions.extension import get_extensions_data_dir
 def gpu_extension_core24():
     return gpu_extension.GPUExtension(
         yaml_data={"base": "core24", "parts": {"other_part": {}}},
-        arch="amd64",
-        target_arch="amd64",
     )
 
 
@@ -37,8 +35,6 @@ def gpu_extension_core24():
 def gpu_extension_core22():
     return gpu_extension.GPUExtension(
         yaml_data={"base": "core22", "parts": {"other_part": {}}},
-        arch="amd64",
-        target_arch="amd64",
     )
 
 
@@ -46,8 +42,6 @@ def gpu_extension_core22():
 def gpu_extension_core26():
     return gpu_extension.GPUExtension(
         yaml_data={"base": "core26", "parts": {"other_part": {}}},
-        arch="amd64",
-        target_arch="amd64",
     )
 
 
@@ -234,26 +228,20 @@ def test_get_parts_snippet_core26(gpu_extension_core26):
 
 def test_app_snippet_unsupported_base():
     """Test that GPU extension raises error for unsupported base."""
-    extension = gpu_extension.GPUExtension(
-        yaml_data={"base": "core20", "parts": {}}, arch="amd64", target_arch="amd64"
-    )
+    extension = gpu_extension.GPUExtension(yaml_data={"base": "core20", "parts": {}})
     with pytest.raises(AssertionError, match="Unsupported base: core20"):
         extension.get_app_snippet(app_name="test")
 
 
 def test_root_snippet_unsupported_base():
     """Test that GPU extension raises error for unsupported base."""
-    extension = gpu_extension.GPUExtension(
-        yaml_data={"base": "core20", "parts": {}}, arch="amd64", target_arch="amd64"
-    )
+    extension = gpu_extension.GPUExtension(yaml_data={"base": "core20", "parts": {}})
     with pytest.raises(AssertionError, match="Unsupported base: core20"):
         extension.get_root_snippet()
 
 
 def test_parts_snippet_unsupported_base():
     """Test that GPU extension raises error for unsupported base."""
-    extension = gpu_extension.GPUExtension(
-        yaml_data={"base": "core20", "parts": {}}, arch="amd64", target_arch="amd64"
-    )
+    extension = gpu_extension.GPUExtension(yaml_data={"base": "core20", "parts": {}})
     with pytest.raises(AssertionError, match="Unsupported base: core20"):
         extension.get_parts_snippet()

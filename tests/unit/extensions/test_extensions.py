@@ -33,8 +33,6 @@ def apply_exts(fake_services):
             yaml_data,
             project_root=None,
             platform=None,
-            arch="amd64",
-            target_arch="amd64",
         )
 
     return _apply_extensions

@@ -26,17 +26,10 @@ _EXTENSION_NAME = "ros2-jazzy"
 
 @pytest.fixture
 def setup_method_fixture():
-    def _setup_method_fixture(yaml_data=None, arch=None, target_arch=None):
+    def _setup_method_fixture(yaml_data=None):
         if yaml_data is None:
             yaml_data = {}
-        if arch is None:
-            arch = "amd64"
-        if target_arch is None:
-            target_arch = "amd64"
-
-        return ROS2JazzyExtension(
-            yaml_data=yaml_data, arch=arch, target_arch=target_arch
-        )
+        return ROS2JazzyExtension(yaml_data=yaml_data)
 
     yield _setup_method_fixture
 

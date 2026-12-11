@@ -23,6 +23,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+import craft_platforms
 from craft_application.extensions import Extension as CraftExtension
 from craft_application.extensions import merge_snippet
 from craft_cli import emit
@@ -43,8 +44,6 @@ class Extension(CraftExtension):
     the apps that declared the extension.
 
     :param yaml_data: Loaded snapcraft.yaml data.
-    :param arch: the host architecture.
-    :param target_arch: the target architecture.
     """
 
     def __init__(
@@ -55,8 +54,6 @@ class Extension(CraftExtension):
         extension_name: str = "",
         app_name: str = "snapcraft",
         platform: str | None = None,
-        arch: str | None = None,
-        target_arch: str | None = None,
     ) -> None:
         """Create a new Extension.
 
@@ -73,8 +70,58 @@ class Extension(CraftExtension):
             app_name=app_name,
             platform=platform,
         )
-        self.arch = arch
-        self.target_arch = target_arch
+
+    @property
+    def arch(self) -> str:
+        """The architecture the snap is being built on.
+
+        Derived from the project's ``platforms`` or, for core22 projects, the
+        ``architectures`` key; falls back to the host architecture.
+        """
+        return self._get_archs()[0]
+
+    @property
+    def target_arch(self) -> str:
+        """The architecture the snap is being built for."""
+        return self._get_archs()[1]
+
+    def _get_archs(self) -> tuple[str, str]:
+        """Return the build-on and build-for architectures for this run.
+
+        The platform entry comes from the project's ``platforms`` key for
+        core24 and newer snaps, or the ``architectures`` key for core22.
+        """
+        platforms = self.yaml_data.get("platforms")
+        if isinstance(platforms, dict):
+            if self.platform is None:
+                # The project service selects a platform when one is needed; a
+                # None platform means there is nothing to look up (for example
+                # a core22 project). Fall back to the host architecture.
+                return self._host_arch(), self._host_arch()
+            entry = platforms.get(self.platform) or {}
+            build_on = entry.get("build-on") or self.platform
+            build_for = entry.get("build-for") or self.platform
+            build_on = build_on[0] if isinstance(build_on, list) else build_on
+            build_for = build_for[0] if isinstance(build_for, list) else build_for
+            return str(build_on), str(build_for)
+
+        architectures = self.yaml_data.get("architectures")
+        if isinstance(architectures, list) and architectures:
+            first = architectures[0]
+            if isinstance(first, str):
+                return str(first), str(first)
+            build_on = first.get("build-on") or self._host_arch()
+            build_for = first.get("build-for") or build_on
+            build_on = build_on[0] if isinstance(build_on, list) else build_on
+            build_for = build_for[0] if isinstance(build_for, list) else build_for
+            return str(build_on), str(build_for)
+
+        return self._host_arch(), self._host_arch()
+
+    @staticmethod
+    def _host_arch() -> str:
+        """Return the host architecture."""
+        return str(craft_platforms.DebianArchitecture.from_host())
 
     @staticmethod
     @override

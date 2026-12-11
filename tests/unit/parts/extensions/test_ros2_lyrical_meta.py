@@ -24,8 +24,8 @@ from snapcraft.extensions.ros2_lyrical_ros_base import ROS2LyricalRosBaseExtensi
 from snapcraft.extensions.ros2_lyrical_ros_core import ROS2LyricalRosCoreExtension
 
 
-def setup_method_fixture(extension, yaml_data=None, arch=None, target_arch=None):
-    return extension(yaml_data=yaml_data, arch=arch, target_arch=target_arch)
+def setup_method_fixture(extension, yaml_data=None):
+    return extension(yaml_data=yaml_data)
 
 
 class TestExtensionROS2LyricalMetaExtensions:

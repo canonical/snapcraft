@@ -24,8 +24,8 @@ from snapcraft.extensions.ros2_jazzy_ros_base import ROS2JazzyRosBaseExtension
 from snapcraft.extensions.ros2_jazzy_ros_core import ROS2JazzyRosCoreExtension
 
 
-def setup_method_fixture(extension, yaml_data=None, arch=None, target_arch=None):
-    return extension(yaml_data=yaml_data, arch=arch, target_arch=target_arch)
+def setup_method_fixture(extension, yaml_data=None):
+    return extension(yaml_data=yaml_data)
 
 
 class TestExtensionROS2JazzyMetaExtensions:
