@@ -75,9 +75,6 @@ class Extension(CraftExtension):
         )
         self.arch = arch
         self.target_arch = target_arch
-        # The names of the apps that declared this extension. Set by the
-        # extension applier before ``apply()`` is called.
-        self._app_names: set[str] = set()
 
     @staticmethod
     @override
@@ -127,13 +124,15 @@ class Extension(CraftExtension):
         super().apply(yaml_data)
 
         # Apply the app-specific components of the extension to the apps that
-        # declared it.
+        # declared it. The declarations stay in the project data: they are
+        # removed by the extension service once every extension was applied.
         apps = yaml_data.get("apps")
         if not isinstance(apps, dict):
             return
-        for app_name in sorted(self._app_names):
-            app_definition = apps.get(app_name)
+        for app_name, app_definition in apps.items():
             if not isinstance(app_definition, dict):
+                continue
+            if self.extension_name not in app_definition.get("extensions", []):
                 continue
             # Merge into a copy, as apps can share a mapping through a YAML alias.
             app_copy = copy.deepcopy(app_definition)

@@ -18,8 +18,6 @@
 
 from __future__ import annotations
 
-import collections
-import contextlib
 import copy
 import os
 from typing import TYPE_CHECKING, Any, cast
@@ -39,8 +37,8 @@ class ExtensionService(_ca_extension_module.ExtensionService):
 
     Unlike the other craft applications, Snapcraft declares extensions per app
     (``apps.<app>.extensions``) instead of in a project-wide ``extensions``
-    key. This service collects those declarations and applies each extension
-    to the apps that declared it.
+    key. The declarations are left in place, so extensions can merge their app
+    snippet into only the apps that declared them.
     """
 
     @override
@@ -56,8 +54,8 @@ class ExtensionService(_ca_extension_module.ExtensionService):
         """Apply all extensions declared in the project, in place.
 
         Extensions are applied in alphabetical order so the result doesn't
-        depend on the order they're declared in. Each extension sees the
-        project as modified by the extensions before it.
+        depend on the order they're declared in. Each extension is applied once
+        and sees the project as modified by the extensions before it.
 
         :param yaml_data: Loaded, unprocessed snapcraft.yaml.
         :param project_root: The directory containing the project file.
@@ -67,33 +65,14 @@ class ExtensionService(_ca_extension_module.ExtensionService):
         :raises ExtensionError: If an extension is unknown, invalid for the
             project, or experimental and not enabled.
         """
-        # Mapping of extension names to set of app names to which the extension
-        # needs to be applied.
-        declared_extensions: dict[str, set[str]] = collections.defaultdict(set)
+        declared = self._get_declared_extensions(yaml_data)
 
-        # Need to be careful since YAML data is not validated yet.
-        apps = yaml_data.get("apps", {})
-        if not isinstance(apps, dict):
-            return
-
-        for app_name, app_definition in apps.items():
-            if not isinstance(app_definition, dict):
-                continue
-
-            for extension_name in app_definition.get("extensions", []):
-                declared_extensions[extension_name].add(app_name)
-
-            # Now that we've saved the app -> extension relationship, remove
-            # the property from this app's declaration in the YAML.
-            with contextlib.suppress(KeyError):
-                del apps[app_name]["extensions"]
-
-        for extension_name in sorted(declared_extensions.keys()):
-            extension_class = self.get_extension_class(extension_name)
-            extension = extension_class(
+        # Duplicate declarations are applied once.
+        for name in sorted(set(declared)):
+            extension = self.get_extension_class(name)(
                 project_root=project_root,
                 yaml_data=copy.deepcopy(yaml_data),
-                extension_name=extension_name,
+                extension_name=name,
                 app_name=self._app.name,
                 platform=platform,
             )
@@ -104,9 +83,52 @@ class ExtensionService(_ca_extension_module.ExtensionService):
             snap_extension.target_arch = target_arch
             snap_extension.validate()
             self._check_experimental(snap_extension)
-            emit.debug(f"Applying extension {extension_name!r}")
-            snap_extension._app_names = declared_extensions[extension_name]
+            emit.debug(f"Applying extension {name!r}")
             snap_extension.apply(yaml_data)
+
+        # Every extension saw the declarations; now remove them.
+        apps = yaml_data.get("apps", {})
+        if isinstance(apps, dict):
+            for app_definition in apps.values():
+                if isinstance(app_definition, dict):
+                    app_definition.pop("extensions", None)
+
+    @override
+    def _get_declared_extensions(self, yaml_data: dict[str, Any]) -> list[str]:
+        """Collect the extensions declared in a project's apps.
+
+        Snapcraft declares extensions in ``apps.<app>.extensions``; the
+        declarations are left in the project so each extension's
+        :meth:`~snapcraft.extensions.extension.Extension.apply` can find the
+        apps that declared it.
+
+        :param yaml_data: The raw project data.
+        :returns: The names of the declared extensions. Duplicates are allowed
+            and each extension is applied once.
+        :raises ExtensionError: If the declarations are invalid.
+        """
+        declared_extensions: list[str] = []
+
+        # Need to be careful since YAML data is not validated yet.
+        apps = yaml_data.get("apps", {})
+        if not isinstance(apps, dict):
+            return declared_extensions
+
+        for _app_name, app_definition in apps.items():
+            if not isinstance(app_definition, dict):
+                continue
+
+            extension_names = app_definition.get("extensions", [])
+            if not isinstance(extension_names, list) or not all(
+                isinstance(name, str) for name in extension_names
+            ):
+                raise errors.ExtensionError(
+                    "The app 'extensions' key must be a list of extension names.",
+                    resolution="Ensure all entries in 'extensions' are strings.",
+                )
+            declared_extensions.extend(extension_names)
+
+        return declared_extensions
 
     @override
     def _check_experimental(self, extension: Any) -> None:  # noqa: ANN401

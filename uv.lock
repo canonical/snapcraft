@@ -761,8 +761,8 @@ wheels = [
 
 [[package]]
 name = "craft-application"
-version = "7.5.2.post255+g6e57ca7.d20261211"
-source = { path = "../craft_application-7.5.2.post255+g6e57ca7.d20261211-py3-none-any.whl" }
+version = "7.5.2.post257+g174ae44.d20261211"
+source = { path = "../craft_application-7.5.2.post257+g174ae44.d20261211-py3-none-any.whl" }
 dependencies = [
     { name = "annotated-types" },
     { name = "craft-archives" },
@@ -788,7 +788,7 @@ dependencies = [
     { name = "typing-extensions" },
 ]
 wheels = [
-    { filename = "craft_application-7.5.2.post255+g6e57ca7.d20261211-py3-none-any.whl", hash = "sha256:2d9cf546aaae853886e92da490ebc7c4a0d1f5be441e82323814cf32380fbec2" },
+    { filename = "craft_application-7.5.2.post257+g174ae44.d20261211-py3-none-any.whl", hash = "sha256:d909fb439755707827ad9915a026b1d5739efaf47f20f59d3274788b14574f64" },
 ]
 
 [package.optional-dependencies]
@@ -3421,7 +3421,7 @@ types = [
 requires-dist = [
     { name = "catkin-pkg", marker = "sys_platform == 'linux'", specifier = "==1.1.1" },
     { name = "click", specifier = ">=8.3.3" },
-    { name = "craft-application", extras = ["remote"], path = "../craft_application-7.5.2.post255+g6e57ca7.d20261211-py3-none-any.whl" },
+    { name = "craft-application", extras = ["remote"], path = "../craft_application-7.5.2.post257+g174ae44.d20261211-py3-none-any.whl" },
     { name = "craft-archives", specifier = ">=2.2.2" },
     { name = "craft-cli", specifier = ">=3.5.0" },
     { name = "craft-grammar", specifier = ">=2.3.0" },
