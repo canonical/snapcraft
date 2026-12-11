@@ -19,7 +19,7 @@
 from __future__ import annotations
 
 import textwrap
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import craft_application.errors
 from craft_application.commands import AppCommand
@@ -38,6 +38,8 @@ from snapcraft.parts.yaml_utils import (
 
 if TYPE_CHECKING:
     import argparse
+
+    from snapcraft import services
 
 
 class PluginsCommand(AppCommand):
@@ -76,7 +78,15 @@ class PluginsCommand(AppCommand):
 
                 # process yaml before unmarshalling the data
                 arch = str(DebianArchitecture.from_host())
-                yaml_data_for_arch = apply_yaml(yaml_data, arch, arch)
+                extension_service = cast(
+                    "services.ExtensionService", self._services.get("extension")
+                )
+                yaml_data_for_arch = apply_yaml(
+                    yaml_data,
+                    arch,
+                    arch,
+                    extension_service=extension_service,
+                )
                 # discard parse-info as it is not part of Project which we use to
                 # determine the base
                 extract_parse_info(yaml_data_for_arch)

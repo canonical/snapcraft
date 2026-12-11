@@ -102,6 +102,12 @@ parts:
 
 
 @pytest.fixture
+def extension_service(fake_services):
+    """The Snapcraft extension service."""
+    return fake_services.get("extension")
+
+
+@pytest.fixture
 def fake_project() -> models.Project:
     with io.StringIO(FAKE_PROJECT_YAML) as project_io:
         return models.Project.unmarshal(

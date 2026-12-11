@@ -166,11 +166,16 @@ def minimal_yaml_data():
 
 @pytest.mark.parametrize("key", ("build-packages", "build-snaps"))
 @pytest.mark.parametrize("value", (["foo"], [{"on amd64": ["foo"]}]))
-def test_apply_yaml_defines_root_packages(minimal_yaml_data, key, value):
+def test_apply_yaml_defines_root_packages(
+    minimal_yaml_data, fake_services, extension_service, key, value
+):
     minimal_yaml_data[key] = value
 
     assert yaml_utils.apply_yaml(
-        minimal_yaml_data, build_on="amd64", build_for="amd64"
+        minimal_yaml_data,
+        build_on="amd64",
+        build_for="amd64",
+        extension_service=extension_service,
     ) == {
         "name": "name",
         "base": "core22",
@@ -192,7 +197,7 @@ def test_apply_yaml_defines_root_packages(minimal_yaml_data, key, value):
     ],
 )
 def test_apply_yaml_processes_assumes_grammar(
-    minimal_yaml_data, build_for, expected_assumes
+    minimal_yaml_data, fake_services, extension_service, build_for, expected_assumes
 ):
     minimal_yaml_data["assumes"] = [
         "snapd2.55.5",
@@ -200,7 +205,10 @@ def test_apply_yaml_processes_assumes_grammar(
     ]
 
     yaml_data = yaml_utils.apply_yaml(
-        minimal_yaml_data, build_on="amd64", build_for=build_for
+        minimal_yaml_data,
+        build_on="amd64",
+        build_for=build_for,
+        extension_service=extension_service,
     )
 
     assert yaml_data["assumes"] == expected_assumes

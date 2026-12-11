@@ -20,7 +20,7 @@ import os
 from collections.abc import Hashable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, TextIO, cast
+from typing import TYPE_CHECKING, Any, TextIO, cast
 
 import craft_application.errors
 import craft_cli
@@ -31,8 +31,10 @@ import yaml.resolver
 from craft_parts import ProjectVar, ProjectVarInfo
 
 from snapcraft import const, errors, utils
-from snapcraft.extensions import apply_extensions
 from snapcraft.models import GrammarAwareProject
+
+if TYPE_CHECKING:
+    from snapcraft.services.extension import ExtensionService
 
 from . import grammar
 
@@ -177,7 +179,11 @@ def load(filestream: TextIO) -> dict[str, Any]:
 
 
 def apply_yaml(
-    yaml_data: dict[str, Any], build_on: str, build_for: str
+    yaml_data: dict[str, Any],
+    build_on: str,
+    build_for: str,
+    *,
+    extension_service: "ExtensionService",
 ) -> dict[str, Any]:
     """Apply Snapcraft logic to yaml_data.
 
@@ -187,6 +193,8 @@ def apply_yaml(
     :param yaml_data: The project YAML data.
     :param build_on: Architecture the snap project will be built on.
     :param build_for: Target architecture the snap project will be built to.
+    :param extension_service: The extension service to apply the extensions
+        declared in the project.
 
     :return: A dictionary of yaml data with snapcraft logic applied.
     """
@@ -199,7 +207,13 @@ def apply_yaml(
         core_part["plugin"] = "nil"
         yaml_data["parts"][_CORE_PART_NAME] = core_part
 
-    apply_extensions(yaml_data, arch=build_on, target_arch=build_for)
+    extension_service.apply_extensions(
+        yaml_data,
+        project_root=None,
+        platform=None,
+        arch=build_on,
+        target_arch=build_for,
+    )
 
     # process grammar after extensions, which may append to 'assumes'
     if assumes := yaml_data.get("assumes"):

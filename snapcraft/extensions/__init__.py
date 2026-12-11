@@ -16,7 +16,6 @@
 
 """Extension processor and related utilities."""
 
-from ._utils import apply_extensions
 from .registry import (
     get_extension_class,
     get_extension_names,
@@ -32,7 +31,6 @@ register_extensions()
 __all__ = [
     "get_extension_class",
     "get_extension_names",
-    "apply_extensions",
     "register",
     "register_extensions",
     "unregister",

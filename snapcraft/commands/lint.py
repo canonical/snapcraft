@@ -22,7 +22,7 @@ import shlex
 import subprocess
 import textwrap
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 from craft_application.commands import AppCommand
 from craft_cli import emit
@@ -40,6 +40,9 @@ from snapcraft.utils import (
     is_managed_mode,
     unsquash_snap,
 )
+
+if TYPE_CHECKING:
+    from snapcraft import services
 
 
 class LintCommand(AppCommand):
@@ -245,7 +248,15 @@ class LintCommand(AppCommand):
 
         # process yaml before unmarshalling the data
         arch = str(DebianArchitecture.from_host())
-        yaml_data_for_arch = apply_yaml(yaml_data, arch, arch)
+        extension_service = cast(
+            "services.ExtensionService", self._services.get("extension")
+        )
+        yaml_data_for_arch = apply_yaml(
+            yaml_data,
+            arch,
+            arch,
+            extension_service=extension_service,
+        )
         # discard parse-info - it is not needed
         extract_parse_info(yaml_data_for_arch)
         project = models.Project.unmarshal(yaml_data_for_arch)

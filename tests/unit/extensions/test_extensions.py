@@ -20,12 +20,28 @@ import re
 import pytest
 from craft_cli.pytest_plugin import raises_craft_error
 
-from snapcraft import errors, extensions
+from snapcraft import errors
 from snapcraft.extensions.extension import append_to_env, prepend_to_env
 
 
+@pytest.fixture
+def apply_exts(fake_services):
+    """Apply extensions through a standalone extension service."""
+
+    def _apply_extensions(yaml_data: dict) -> None:
+        fake_services.get("extension").apply_extensions(
+            yaml_data,
+            project_root=None,
+            platform=None,
+            arch="amd64",
+            target_arch="amd64",
+        )
+
+    return _apply_extensions
+
+
 @pytest.mark.usefixtures("fake_extension")
-def test_apply_extension():
+def test_apply_extension(apply_exts):
     yaml_data = {
         "name": "fake-snap",
         "summary": "fake summary",
@@ -41,7 +57,7 @@ def test_apply_extension():
         "parts": {"fake-part": {"source": ".", "plugin": "dump"}},
     }
 
-    extensions.apply_extensions(yaml_data, arch="amd64", target_arch="amd64")
+    apply_exts(yaml_data)
 
     assert yaml_data == {
         "name": "fake-snap",
@@ -67,7 +83,7 @@ def test_apply_extension():
 
 
 @pytest.mark.usefixtures("fake_extension")
-def test_apply_extension_plugin_dependent():
+def test_apply_extension_plugin_dependent(apply_exts):
     yaml_data = {
         "name": "fake-snap",
         "summary": "fake summary",
@@ -86,7 +102,7 @@ def test_apply_extension_plugin_dependent():
         },
     }
 
-    extensions.apply_extensions(yaml_data, arch="amd64", target_arch="amd64")
+    apply_exts(yaml_data)
 
     assert yaml_data == {
         "name": "fake-snap",
@@ -114,7 +130,7 @@ def test_apply_extension_plugin_dependent():
 
 @pytest.mark.usefixtures("fake_extension")
 @pytest.mark.usefixtures("fake_extension_extra")
-def test_apply_multiple_extensions():
+def test_apply_multiple_extensions(apply_exts):
     yaml_data = {
         "name": "fake-snap",
         "summary": "fake summary",
@@ -130,7 +146,7 @@ def test_apply_multiple_extensions():
         "parts": {"fake-part": {"source": ".", "plugin": "dump"}},
     }
 
-    extensions.apply_extensions(yaml_data, arch="amd64", target_arch="amd64")
+    apply_exts(yaml_data)
 
     assert yaml_data == {
         "name": "fake-snap",
@@ -160,7 +176,7 @@ def test_apply_multiple_extensions():
 
 
 @pytest.mark.usefixtures("fake_extension")
-def test_apply_extension_wrong_base():
+def test_apply_extension_wrong_base(apply_exts):
     yaml_data = {
         "base": "core20",
         "apps": {
@@ -172,7 +188,7 @@ def test_apply_extension_wrong_base():
     }
 
     with pytest.raises(errors.ExtensionError) as raised:
-        extensions.apply_extensions(yaml_data, arch="amd64", target_arch="amd64")
+        apply_exts(yaml_data)
 
     assert (
         str(raised.value)
@@ -181,7 +197,7 @@ def test_apply_extension_wrong_base():
 
 
 @pytest.mark.usefixtures("fake_extension")
-def test_apply_extension_wrong_confinement():
+def test_apply_extension_wrong_confinement(apply_exts):
     yaml_data = {
         "base": "core22",
         "confinement": "classic",
@@ -194,7 +210,7 @@ def test_apply_extension_wrong_confinement():
     }
 
     with pytest.raises(errors.ExtensionError) as raised:
-        extensions.apply_extensions(yaml_data, arch="amd64", target_arch="amd64")
+        apply_exts(yaml_data)
 
     assert (
         str(raised.value)
@@ -203,7 +219,7 @@ def test_apply_extension_wrong_confinement():
 
 
 @pytest.mark.usefixtures("fake_extension_invalid_parts")
-def test_apply_extension_invalid_parts():
+def test_apply_extension_invalid_parts(apply_exts):
     # This is a Snapcraft developer error.
     yaml_data = {
         "base": "core22",
@@ -216,7 +232,7 @@ def test_apply_extension_invalid_parts():
     }
 
     with pytest.raises(errors.ExtensionError) as raised:
-        extensions.apply_extensions(yaml_data, arch="amd64", target_arch="amd64")
+        apply_exts(yaml_data)
 
     assert str(raised.value) == (
         "Extension 'fake-extension-invalid-parts' defines invalid part names: "
@@ -225,7 +241,7 @@ def test_apply_extension_invalid_parts():
 
 
 @pytest.mark.usefixtures("fake_extension_experimental")
-def test_apply_extension_experimental():
+def test_apply_extension_experimental(apply_exts):
     yaml_data = {
         "base": "core22",
         "apps": {
@@ -243,11 +259,13 @@ def test_apply_extension_experimental():
             "https://documentation.ubuntu.com/snapcraft/stable/reference/extensions"
         ),
     ):
-        extensions.apply_extensions(yaml_data, arch="amd64", target_arch="amd64")
+        apply_exts(yaml_data)
 
 
 @pytest.mark.usefixtures("fake_extension_experimental")
-def test_apply_extension_experimental_with_environment(emitter, monkeypatch):
+def test_apply_extension_experimental_with_environment(
+    apply_exts, emitter, monkeypatch
+):
     monkeypatch.setenv("SNAPCRAFT_ENABLE_EXPERIMENTAL_EXTENSIONS", "1")
 
     yaml_data = {
@@ -268,7 +286,7 @@ def test_apply_extension_experimental_with_environment(emitter, monkeypatch):
     }
 
     # Should not raise.
-    extensions.apply_extensions(yaml_data, arch="amd64", target_arch="amd64")
+    apply_exts(yaml_data)
 
     emitter.assert_progress(
         "*EXPERIMENTAL* extension 'fake-extension-experimental' enabled",
