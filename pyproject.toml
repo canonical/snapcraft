@@ -58,16 +58,50 @@ snapcraft = "snapcraft.application:main"
 # version in 'dependency-groups'.
 [dependency-groups]
 dev = [
-  "coverage[toml]",
-  "craft-cli[pytest]>=3.5.0",
-  "pip",
-  "pyinstaller ; sys_platform == 'win32'",
-  "pymacaroons",
-  "pytest",
-  "pytest-check",
-  "pytest-cov",
-  "pytest-mock",
-  "pytest-subprocess",
+    "coverage[toml]",
+    "pyflakes",
+    "fixtures",
+    "mccabe",
+    "testscenarios",
+    "pexpect",
+    "pip",
+    "pycodestyle",
+    "pyftpdlib",
+    "pyinstaller ; sys_platform == 'win32'",
+    "pymacaroons",
+    "pyramid",
+    "pytest",
+    "pytest-cov",
+    "pytest-check",
+    "pytest-mock",
+    "pytest-subprocess",
+    "mypy>=1.18.2",
+]
+docs = [
+    "canonical-sphinx[full]~=0.5.1",
+    "sphinx-autobuild",
+    "sphinx-autodoc-typehints",
+    "sphinx-lint",
+    # sphinx-prompt >=1.9.0 needs Sphinx 8 but apparently doesn't declare it
+    "sphinx-prompt~=1.8.0",
+    # sphinx-sitemap>=2.7 fails to build on RTD infra due to https://github.com/jdillard/sphinx-sitemap/pull/95
+    "sphinx-sitemap~=2.6.0",
+    "sphinx-toolbox",
+    "sphinxcontrib-details-directive",
+    "sphinxext-rediraffe==0.2.7",
+    "docutils>=0.21",
+    "pydantic-kitbash==0.0.8",
+    "pyspelling",
+]
+lint = ["codespell[toml]", { include-group = "types" }]
+types = [
+    "mypy~=1.18.2",
+    "types-PyYAML",
+    "types-requests>=2.32",
+    "types-setuptools",
+    "types-simplejson",
+    "types-tabulate",
+    "types-toml",
 ]
 dev-jammy = ["python-apt~=2.4.0;sys_platform=='linux'"]
 dev-noble = ["python-apt~=2.7.0;sys_platform=='linux'"]
