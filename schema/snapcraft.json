@@ -791,6 +791,19 @@
           "enum": ["app", "gadget", null],
           "title": "Type"
         },
+        "snapd-info": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SnapdInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Additional metadata for snapd snaps.",
+          "examples": ["{ubuntu-core-tracks: {'18': {latest: '18', fips-updates: 18-fips}}}"]
+        },
         "icon": {
           "anyOf": [
             {
@@ -879,9 +892,7 @@
         "assumes": {
           "description": "The minimum version of snapd and its features that the snap requires from the host.",
           "examples": ["[snapd2.66, common-data-dir]"],
-          "items": {
-            "type": "string"
-          },
+          "items": {},
           "title": "Assumes",
           "type": "array",
           "uniqueItems": true
@@ -1401,6 +1412,19 @@
           "enum": ["app", "gadget", null],
           "title": "Type"
         },
+        "snapd-info": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SnapdInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Additional metadata for snapd snaps.",
+          "examples": ["{ubuntu-core-tracks: {'18': {latest: '18', fips-updates: 18-fips}}}"]
+        },
         "icon": {
           "anyOf": [
             {
@@ -1465,9 +1489,7 @@
         "assumes": {
           "description": "The minimum version of snapd and its features that the snap requires from the host.",
           "examples": ["[snapd2.66, common-data-dir]"],
-          "items": {
-            "type": "string"
-          },
+          "items": {},
           "title": "Assumes",
           "type": "array",
           "uniqueItems": true
@@ -1988,6 +2010,19 @@
           "enum": ["app", "gadget", null],
           "title": "Type"
         },
+        "snapd-info": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SnapdInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Additional metadata for snapd snaps.",
+          "examples": ["{ubuntu-core-tracks: {'18': {latest: '18', fips-updates: 18-fips}}}"]
+        },
         "icon": {
           "anyOf": [
             {
@@ -2052,9 +2087,7 @@
         "assumes": {
           "description": "The minimum version of snapd and its features that the snap requires from the host.",
           "examples": ["[snapd2.66, common-data-dir]"],
-          "items": {
-            "type": "string"
-          },
+          "items": {},
           "title": "Assumes",
           "type": "array",
           "uniqueItems": true
@@ -2575,6 +2608,19 @@
           "enum": ["app", "gadget", null],
           "title": "Type"
         },
+        "snapd-info": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SnapdInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Additional metadata for snapd snaps.",
+          "examples": ["{ubuntu-core-tracks: {'18': {latest: '18', fips-updates: 18-fips}}}"]
+        },
         "icon": {
           "anyOf": [
             {
@@ -2629,9 +2675,7 @@
         "assumes": {
           "description": "The minimum version of snapd and its features that the snap requires from the host.",
           "examples": ["[snapd2.66, common-data-dir]"],
-          "items": {
-            "type": "string"
-          },
+          "items": {},
           "title": "Assumes",
           "type": "array",
           "uniqueItems": true
@@ -3279,6 +3323,19 @@
           "enum": ["app", "gadget", null],
           "title": "Type"
         },
+        "snapd-info": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SnapdInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Additional metadata for snapd snaps.",
+          "examples": ["{ubuntu-core-tracks: {'18': {latest: '18', fips-updates: 18-fips}}}"]
+        },
         "icon": {
           "anyOf": [
             {
@@ -3367,9 +3424,7 @@
         "assumes": {
           "description": "The minimum version of snapd and its features that the snap requires from the host.",
           "examples": ["[snapd2.66, common-data-dir]"],
-          "items": {
-            "type": "string"
-          },
+          "items": {},
           "title": "Assumes",
           "type": "array",
           "uniqueItems": true
@@ -3898,6 +3953,19 @@
           "enum": ["app", "gadget", null],
           "title": "Type"
         },
+        "snapd-info": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SnapdInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Additional metadata for snapd snaps.",
+          "examples": ["{ubuntu-core-tracks: {'18': {latest: '18', fips-updates: 18-fips}}}"]
+        },
         "icon": {
           "anyOf": [
             {
@@ -3962,9 +4030,7 @@
         "assumes": {
           "description": "The minimum version of snapd and its features that the snap requires from the host.",
           "examples": ["[snapd2.66, common-data-dir]"],
-          "items": {
-            "type": "string"
-          },
+          "items": {},
           "title": "Assumes",
           "type": "array",
           "uniqueItems": true
@@ -4494,6 +4560,19 @@
           "enum": ["app", "gadget", null],
           "title": "Type"
         },
+        "snapd-info": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SnapdInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Additional metadata for snapd snaps.",
+          "examples": ["{ubuntu-core-tracks: {'18': {latest: '18', fips-updates: 18-fips}}}"]
+        },
         "icon": {
           "anyOf": [
             {
@@ -4558,9 +4637,7 @@
         "assumes": {
           "description": "The minimum version of snapd and its features that the snap requires from the host.",
           "examples": ["[snapd2.66, common-data-dir]"],
-          "items": {
-            "type": "string"
-          },
+          "items": {},
           "title": "Assumes",
           "type": "array",
           "uniqueItems": true
@@ -5081,6 +5158,19 @@
           "enum": ["app", "gadget", null],
           "title": "Type"
         },
+        "snapd-info": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SnapdInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Additional metadata for snapd snaps.",
+          "examples": ["{ubuntu-core-tracks: {'18': {latest: '18', fips-updates: 18-fips}}}"]
+        },
         "icon": {
           "anyOf": [
             {
@@ -5135,9 +5225,7 @@
         "assumes": {
           "description": "The minimum version of snapd and its features that the snap requires from the host.",
           "examples": ["[snapd2.66, common-data-dir]"],
-          "items": {
-            "type": "string"
-          },
+          "items": {},
           "title": "Assumes",
           "type": "array",
           "uniqueItems": true
@@ -5535,6 +5623,26 @@
       "title": "Platform",
       "type": "object"
     },
+    "SnapdInfo": {
+      "additionalProperties": false,
+      "description": "Snapcraft project snapd-info definition.",
+      "properties": {
+        "ubuntu-core-tracks": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "description": "The snapd track redirections for each Ubuntu Core version.",
+          "examples": ["{'18': {latest: '18', fips-updates: 18-fips}}"],
+          "title": "Ubuntu-Core-Tracks",
+          "type": "object"
+        }
+      },
+      "title": "SnapdInfo",
+      "type": "object"
+    },
     "Socket": {
       "additionalProperties": false,
       "description": "Snapcraft app socket definition.",
@@ -5842,6 +5950,19 @@
           "title": "Type",
           "type": "string"
         },
+        "snapd-info": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SnapdInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Additional metadata for snapd snaps.",
+          "examples": ["{ubuntu-core-tracks: {'18': {latest: '18', fips-updates: 18-fips}}}"]
+        },
         "icon": {
           "anyOf": [
             {
@@ -5930,9 +6051,7 @@
         "assumes": {
           "description": "The minimum version of snapd and its features that the snap requires from the host.",
           "examples": ["[snapd2.66, common-data-dir]"],
-          "items": {
-            "type": "string"
-          },
+          "items": {},
           "title": "Assumes",
           "type": "array",
           "uniqueItems": true
@@ -6442,6 +6561,19 @@
           "title": "Type",
           "type": "string"
         },
+        "snapd-info": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SnapdInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Additional metadata for snapd snaps.",
+          "examples": ["{ubuntu-core-tracks: {'18': {latest: '18', fips-updates: 18-fips}}}"]
+        },
         "icon": {
           "anyOf": [
             {
@@ -6530,9 +6662,7 @@
         "assumes": {
           "description": "The minimum version of snapd and its features that the snap requires from the host.",
           "examples": ["[snapd2.66, common-data-dir]"],
-          "items": {
-            "type": "string"
-          },
+          "items": {},
           "title": "Assumes",
           "type": "array",
           "uniqueItems": true

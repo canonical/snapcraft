@@ -21,7 +21,8 @@ from collections import namedtuple
 import pytest
 from craft_grammar import GrammarProcessor
 
-from snapcraft.parts.grammar import process_part, process_parts
+from snapcraft import errors
+from snapcraft.parts.grammar import process_assumes, process_part, process_parts
 
 _PROCESSOR = GrammarProcessor(
     arch="amd64",
@@ -151,3 +152,73 @@ def test_process_grammar():
             "stage-snaps": ["stage-snap-foo"],
         },
     }
+
+
+@pytest.mark.parametrize(
+    ("assumes", "expected"),
+    [
+        pytest.param(["snapd2.55.5"], ["snapd2.55.5"], id="no-grammar"),
+        pytest.param([], [], id="empty-list"),
+        pytest.param([{"on amd64": ["feature"]}], ["feature"], id="on-build-on-match"),
+        pytest.param([{"on riscv64": ["feature"]}], [], id="on-build-on-no-match"),
+        pytest.param(
+            [{"on riscv64": ["feature"]}, {"else": ["else-feature"]}],
+            ["else-feature"],
+            id="on-no-match-with-else",
+        ),
+        pytest.param(
+            [{"to riscv64": ["isa-riscv64-rva23"]}],
+            ["isa-riscv64-rva23"],
+            id="to-target-match",
+        ),
+        pytest.param([{"to amd64": ["feature"]}], [], id="to-target-no-match"),
+        pytest.param(
+            [{"on amd64 to riscv64": ["feature"]}],
+            ["feature"],
+            id="on-to-match",
+        ),
+        pytest.param(
+            [{"on riscv64 to riscv64": ["feature"]}],
+            [],
+            id="on-to-no-match",
+        ),
+        pytest.param(
+            [
+                "snapd2.55.5",
+                {"to riscv64": ["isa-riscv64-rva23"]},
+                {"else": ["snapd2.100"]},
+            ],
+            ["snapd2.55.5", "isa-riscv64-rva23"],
+            id="strings-with-grammar-clauses",
+        ),
+    ],
+)
+def test_process_assumes(assumes, expected):
+    assert (
+        process_assumes(assumes=assumes, arch="amd64", target_arch="riscv64")
+        == expected
+    )
+
+
+@pytest.mark.parametrize(
+    "assumes",
+    [
+        pytest.param("snapd2.55.5", id="not-a-list"),
+        pytest.param([42], id="non-string-item"),
+        pytest.param(["snapd2.55.5", 42], id="mixed-invalid-items"),
+    ],
+)
+def test_process_assumes_without_grammar(assumes):
+    assert (
+        process_assumes(assumes=assumes, arch="amd64", target_arch="amd64") == assumes
+    )
+
+
+def test_process_assumes_invalid_grammar():
+    with pytest.raises(
+        errors.ProjectValidationError,
+        match="Invalid grammar syntax while processing 'assumes'",
+    ):
+        process_assumes(
+            assumes=[{"else": ["feature"]}], arch="amd64", target_arch="amd64"
+        )

@@ -14,6 +14,14 @@ platforms:
     build-on: amd64
     build-for: arm64
 
+# grammar in the root-level `assumes` key
+assumes:
+  - snapd2.70
+  - to amd64:
+    - snapd2.71
+  - to arm64:
+    - snapd2.72
+
 # grammar in root-level part keywords (including non-grammar elements)
 build-packages:
   - libzstd1
