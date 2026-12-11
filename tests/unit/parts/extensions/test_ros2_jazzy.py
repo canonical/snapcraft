@@ -15,8 +15,8 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import pytest
+from craft_application.services import ExtensionService
 
-import snapcraft.extensions.registry as reg
 from snapcraft import errors
 from snapcraft.extensions.extension import get_extensions_data_dir
 from snapcraft.extensions.ros2_jazzy import ROS2JazzyExtension
@@ -38,10 +38,10 @@ class TestExtensionROS2JazzyExtension:
     """ROS 2 Jazzy extension tests."""
 
     def test_is_registered(self):
-        assert _EXTENSION_NAME in reg.get_extension_names()
+        assert _EXTENSION_NAME in ExtensionService.get_extension_names()
 
         try:
-            reg.get_extension_class(_EXTENSION_NAME)
+            ExtensionService.get_extension_class(_EXTENSION_NAME)
         except errors.ExtensionError as exc:
             raise AssertionError(f"Couldn't get extension '{_EXTENSION_NAME}': {exc}")
 

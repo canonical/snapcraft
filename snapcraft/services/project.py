@@ -51,6 +51,10 @@ class Project(ProjectService):
 
     __project_file_path: pathlib.Path | None = None
 
+    # Set by the lint command to render the project from a snap file's
+    # snapcraft.yaml instead of the one in the project directory.
+    _snapcraft_yaml_file: pathlib.Path | None = None
+
     # Used to only issue key warnings once.
     _ua_service_warning: bool = False
     _license_spdx_warning: bool = False
@@ -136,6 +140,9 @@ class Project(ProjectService):
     @override
     def resolve_project_file_path(self) -> pathlib.Path:
         """Overridden to handle all locations for a snapcraft.yaml (craft-application#583)"""
+        if self._snapcraft_yaml_file is not None:
+            return self._snapcraft_yaml_file
+
         if self.__project_file_path:
             return self.__project_file_path
 

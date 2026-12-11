@@ -26,7 +26,6 @@ from typing import Any
 import craft_platforms
 from craft_application.extensions import Extension as CraftExtension
 from craft_application.extensions import merge_snippet
-from craft_cli import emit
 from typing_extensions import override
 
 from snapcraft import errors
@@ -57,16 +56,13 @@ class Extension(CraftExtension):
     ) -> None:
         """Create a new Extension.
 
-        ``extension_name`` defaults to the class name for backwards
-        compatibility with extensions and tests that don't provide it; the
-        extension applier always passes it explicitly.
+        ``extension_name`` is only needed when it can't be derived from the
+        class name, such as when one class implements several extensions.
         """
-        if not extension_name:
-            extension_name = type(self).__name__
         super().__init__(
             project_root=project_root or Path(),
             yaml_data=yaml_data,
-            extension_name=extension_name,
+            extension_name=extension_name or type(self).__name__,
             app_name=app_name,
             platform=platform,
         )
@@ -203,12 +199,6 @@ class Extension(CraftExtension):
             raise errors.ExtensionError(
                 f"Extension is experimental: {self.extension_name!r}",
                 docs_url="https://documentation.ubuntu.com/snapcraft/stable/reference/extensions",
-            )
-
-        if self.is_experimental(base):
-            emit.progress(
-                f"*EXPERIMENTAL* extension {self.extension_name!r} enabled",
-                permanent=True,
             )
 
         if (
