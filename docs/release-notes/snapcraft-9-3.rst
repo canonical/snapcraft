@@ -157,6 +157,15 @@ Snapcraft 9.3.0
   working on core24
 
 
+.. _release-notes-fixes-9.3.1:
+
+Snapcraft 9.3.1
+~~~~~~~~~~~~~~~
+
+- `snapcraft#6566 <https://github.com/canonical/snapcraft/issues/6566>`__
+  ``PKG_CONFIG_PATH`` gets SDK paths before stage ones
+
+
 Contributors
 ------------
 
