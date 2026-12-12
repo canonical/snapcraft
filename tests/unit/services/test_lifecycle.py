@@ -195,6 +195,7 @@ def test_generate_manifest(
         snapcraft_started_at=lifecycle_service._start_time.isoformat("T") + "Z",
         snapcraft_os_release_id=osrel.name().lower(),
         snapcraft_os_release_version_id=osrel.version_id().lower(),
+        snapcraft_project_file="snapcraft.yaml",
         name=default_project.name,
         version=default_project.version,
         summary=default_project.summary,

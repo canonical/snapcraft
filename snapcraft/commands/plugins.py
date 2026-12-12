@@ -70,6 +70,8 @@ class PluginsCommand(AppCommand):
             raise errors.MaintenanceBase(base=base)
 
         if base is None:
+            if failure := getattr(self._services, "project_file_error", None):
+                raise failure
             try:
                 snap_project = get_snap_project()
                 yaml_data = process_yaml(snap_project.project_file)

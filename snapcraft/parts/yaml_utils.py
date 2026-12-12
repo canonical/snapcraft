@@ -16,11 +16,18 @@
 
 """YAML utilities for Snapcraft."""
 
+import hashlib
 import os
+import re
+import select
+import selectors
+import signal
+import subprocess
+import time
 from collections.abc import Hashable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, TextIO, cast
+from typing import Any, NoReturn, TextIO, cast
 
 import craft_application.errors
 import craft_cli
@@ -45,6 +52,17 @@ class _SnapProject:
     project_file: Path
     assets_dir: Path = Path("snap")
 
+
+_PROJECT_FILE_ENV = "SNAPCRAFT_PROJECT_FILE"
+_PROJECT_FILE_VARIANT = re.compile(r"^snapcraft-.+\.yaml$")
+_PROJECT_VARIANT_HOOK_NAME = "project-variant"
+_PROJECT_VARIANT_HOOK_TIMEOUT = 5
+# After the hook exits, wait this long for a stopped child to close its pipes.
+_HOOK_PIPE_SETTLE = 0.2
+# A selected path is one short line. Further stdout is rejected, but still drained.
+_HOOK_STDOUT_LIMIT = 4096
+# A failed hook keeps the end of its standard error for the diagnostic.
+_HOOK_STDERR_TAIL = 8192
 
 _SNAP_PROJECT_FILES = [
     _SnapProject(project_file=Path("snapcraft.yaml")),
@@ -232,15 +250,26 @@ def apply_yaml(
     return yaml_data
 
 
-def get_snap_project(project_dir: Path | None = None) -> _SnapProject:
+def get_snap_project(
+    project_dir: Path | None = None, *, run_hook: bool = True
+) -> _SnapProject:
     """Find the snapcraft.yaml to load.
+
+    When ``SNAPCRAFT_PROJECT_FILE`` is unset, the ``project-variant`` hook
+    beside the default project file may print a path. Snapcraft assigns
+    that variable.
 
     :param project_dir: The directory to search for the project yaml file. If not
     provided, the current working directory is used.
+    :param run_hook: When false, do not run ``project-variant``. A set
+        ``SNAPCRAFT_PROJECT_FILE`` is still used.
 
     :raises ProjectDirectoryMissingError: if the project directory does not exist.
     :raises ProjectDirectoryTypeError: if the project directory is not a directory.
     :raises ProjectFileMissingError: if the project file is not found.
+    :raises SnapcraftError: if the selected project file is not the default
+        project file or a snapcraft-<name>.yaml project variant in the same
+        directory, or the project-variant hook fails.
     """
     if project_dir:
         if not project_dir.exists():
@@ -262,13 +291,420 @@ def get_snap_project(project_dir: Path | None = None) -> _SnapProject:
                 resolution="Rename or remove the file named 'snap'.",
             )
 
-        return snap_project
+        return _with_project_file_override(project_dir, snap_project, run_hook=run_hook)
 
     raise craft_application.errors.ProjectFileMissingError(
         f"Project file 'snapcraft.yaml' not found in '{project_dir}'.",
         details="The project file could not be found.",
         resolution="Ensure the project file exists.",
         retcode=os.EX_NOINPUT,
+    )
+
+
+def _with_project_file_override(
+    project_dir: Path, snap_project: _SnapProject, *, run_hook: bool = True
+) -> _SnapProject:
+    """Return ``snap_project`` or the file selected by ``SNAPCRAFT_PROJECT_FILE``.
+
+    The variable is ignored when unset or blank. The ``project-variant``
+    hook beside the default project file may then print a path, which
+    Snapcraft assigns to the variable. A set value is a path relative to
+    the project directory. It must be the default project file, or a
+    ``snapcraft-<name>.yaml`` project variant in the same directory. The
+    default project file's ``assets_dir`` is preserved.
+    """
+    selected = os.getenv(_PROJECT_FILE_ENV)
+    if selected is not None and selected.strip():
+        return _project_from_selected(project_dir, snap_project, selected.strip())
+
+    if not run_hook:
+        return snap_project
+
+    hook = _find_project_variant_hook(project_dir, snap_project)
+    if hook is None:
+        return snap_project
+
+    default_dir = project_dir / snap_project.project_file.parent
+    before = _variant_file_hashes(default_dir)
+    printed = _run_project_variant_hook(hook, project_dir)
+    project = _project_from_selected(project_dir, snap_project, printed, from_hook=True)
+    # The hook may choose an existing project variant. It must not rewrite one.
+    if _variant_file_hashes(default_dir) != before:
+        raise errors.SnapcraftError(
+            "The project-variant hook changed a snapcraft-<name>.yaml project variant.",
+            resolution=("Keep those files unchanged and print a path to one of them."),
+        )
+    os.environ[_PROJECT_FILE_ENV] = printed
+    return project
+
+
+def _project_from_selected(
+    project_dir: Path,
+    snap_project: _SnapProject,
+    selected: str,
+    *,
+    from_hook: bool = False,
+) -> _SnapProject:
+    """Return the project file named by ``selected``."""
+    variant = Path(selected)
+    default = snap_project.project_file
+    default_dir = project_dir / default.parent
+    candidate = project_dir / variant
+
+    if (
+        variant.is_absolute()
+        or ".." in variant.parts
+        or not _is_allowed_project_filename(candidate.name, default.name)
+        or not _is_in_directory(candidate.parent, default_dir)
+    ):
+        _reject_project_file_value(selected, default, from_hook=from_hook)
+
+    try:
+        resolved = candidate.resolve(strict=True)
+    except FileNotFoundError:
+        raise _missing_project_file(selected, from_hook=from_hook) from None
+    except OSError:
+        _reject_project_file_value(selected, default, from_hook=from_hook)
+
+    if resolved.parent != default_dir.resolve() or not resolved.is_file():
+        _reject_project_file_value(selected, default, from_hook=from_hook)
+
+    return _SnapProject(
+        project_file=Path(os.path.relpath(candidate, project_dir)),
+        assets_dir=snap_project.assets_dir,
+    )
+
+
+def _missing_project_file(selected: str, *, from_hook: bool) -> errors.SnapcraftError:
+    """Return the error for a project file that is not on disk."""
+    if from_hook:
+        return errors.SnapcraftError(
+            f"The project-variant hook printed {selected!r}, which does not exist.",
+            resolution="Print a path to a file beside the default project file.",
+        )
+    return errors.SnapcraftError(
+        f"{_PROJECT_FILE_ENV} {selected!r} does not exist.",
+        resolution=(f"Create that file, or unset {_PROJECT_FILE_ENV}."),
+    )
+
+
+def _reject_project_file_value(
+    selected: str, default: Path, *, from_hook: bool = False
+) -> NoReturn:
+    """Raise because ``selected`` is not an allowed project file."""
+    if from_hook:
+        raise errors.SnapcraftError(
+            f"The project-variant hook printed {selected!r}. It must be "
+            f"the default project file {default.as_posix()!r} or a "
+            "snapcraft-<name>.yaml project variant in the same directory.",
+            resolution=(
+                "Print the default project file or a snapcraft-<name>.yaml "
+                "project variant beside it."
+            ),
+        )
+    raise errors.SnapcraftError(
+        f"{_PROJECT_FILE_ENV} {selected!r} must be the default project "
+        f"file {default.as_posix()!r} or a snapcraft-<name>.yaml "
+        "project variant in the same directory.",
+        resolution=(
+            f"Unset {_PROJECT_FILE_ENV} or set it to a path from the "
+            "project directory: the default project file or a "
+            "snapcraft-<name>.yaml project variant beside it."
+        ),
+    )
+
+
+def _is_allowed_project_filename(candidate_name: str, default_name: str) -> bool:
+    """Whether ``candidate_name`` is the default project file or a variant file."""
+    return (
+        candidate_name == default_name
+        or _PROJECT_FILE_VARIANT.fullmatch(candidate_name) is not None
+    )
+
+
+def _is_in_directory(path: Path, directory: Path) -> bool:
+    """Whether ``path`` resolves to ``directory``."""
+    try:
+        return path.resolve(strict=True) == directory.resolve(strict=True)
+    except OSError:
+        return False
+
+
+def _find_project_variant_hook(
+    project_dir: Path, snap_project: _SnapProject
+) -> Path | None:
+    """Return the project-variant hook beside the default project file."""
+    candidate = (
+        project_dir / snap_project.project_file.parent / _PROJECT_VARIANT_HOOK_NAME
+    )
+    if not candidate.is_file():
+        return None
+    root = project_dir.resolve()
+    try:
+        resolved = candidate.resolve(strict=True)
+    except OSError as err:
+        raise errors.SnapcraftError(
+            f"The project-variant hook could not be resolved: {err.strerror}."
+        ) from err
+    if not resolved.is_relative_to(root):
+        raise errors.SnapcraftError(
+            "The project-variant hook must stay inside the project.",
+            resolution="Point the hook at a file inside the project.",
+        )
+    return resolved
+
+
+class _HookCapture:
+    """One hook pipe, with a bound on the bytes Snapcraft retains."""
+
+    def __init__(self, fd: int, *, limit: int, tail: bool) -> None:
+        self.fd = fd
+        self.limit = limit
+        self.tail = tail
+        self.data = bytearray()
+        self.overflowed = False
+
+
+def _run_project_variant_hook(hook: Path, project_dir: Path) -> str:
+    """Run ``hook`` and return the single path it prints."""
+    try:
+        process = subprocess.Popen(  # noqa: S603 hook path is inside the project
+            [os.fspath(hook)],
+            cwd=project_dir,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            start_new_session=True,
+        )
+    except OSError as err:
+        raise errors.SnapcraftError(
+            f"The project-variant hook could not be run: {err.strerror}."
+        ) from err
+
+    stdout_pipe = process.stdout
+    stderr_pipe = process.stderr
+    if stdout_pipe is None or stderr_pipe is None:
+        raise errors.SnapcraftError("The project-variant hook could not be run.")
+
+    captures = (
+        _HookCapture(stdout_pipe.fileno(), limit=_HOOK_STDOUT_LIMIT, tail=False),
+        _HookCapture(stderr_pipe.fileno(), limit=_HOOK_STDERR_TAIL, tail=True),
+    )
+    for capture in captures:
+        os.set_blocking(capture.fd, False)
+    try:
+        timed_out = _wait_for_project_variant_hook(process, captures)
+        if not timed_out:
+            _warn_for_leftover_hook_processes(process, captures)
+    finally:
+        stdout_pipe.close()
+        stderr_pipe.close()
+        if process.poll() is None:
+            _stop_hook_process(process)
+
+    stdout, stderr = captures
+    if timed_out:
+        _raise_hook_failure(
+            "The project-variant hook timed out after "
+            f"{_PROJECT_VARIANT_HOOK_TIMEOUT} seconds.",
+            bytes(stderr.data),
+        )
+    if process.returncode != 0:
+        _raise_hook_failure(
+            f"The project-variant hook failed with exit code {process.returncode}.",
+            bytes(stderr.data),
+        )
+    if stdout.overflowed:
+        raise errors.SnapcraftError(
+            "The project-variant hook must print one path.",
+            resolution=(
+                "Print a path relative to the project root and no other output."
+            ),
+        )
+    return _parse_project_variant_hook_output(bytes(stdout.data))
+
+
+def _wait_for_project_variant_hook(
+    process: subprocess.Popen[bytes],
+    captures: tuple[_HookCapture, ...],
+) -> bool:
+    """Read ``captures`` until ``process`` exits. Return True on timeout."""
+    deadline = time.monotonic() + _PROJECT_VARIANT_HOOK_TIMEOUT
+    selector = selectors.DefaultSelector()
+    for capture in captures:
+        selector.register(capture.fd, selectors.EVENT_READ, capture)
+    try:
+        while process.poll() is None:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                _stop_hook_process(process)
+                _drain_hook_pipes(
+                    captures, deadline=time.monotonic() + _HOOK_PIPE_SETTLE
+                )
+                return True
+            if not selector.get_map():
+                time.sleep(min(0.05, remaining))
+                continue
+            events = selector.select(timeout=min(0.1, remaining))
+            for key, _mask in events:
+                if not _read_hook_fd(key.data):
+                    selector.unregister(key.fd)
+    finally:
+        selector.close()
+    return False
+
+
+def _warn_for_leftover_hook_processes(
+    process: subprocess.Popen[bytes],
+    captures: tuple[_HookCapture, ...],
+) -> None:
+    """Warn when the hook exits and leaves a child holding its pipes."""
+    deadline = time.monotonic() + _HOOK_PIPE_SETTLE
+    stopped = False
+    if any(_hook_pipe_has_writer(capture.fd) for capture in captures):
+        # Stop in-group children before reading. A child that keeps writing
+        # would otherwise hold this drain open.
+        _stop_hook_process(process)
+        stopped = True
+    while time.monotonic() < deadline:
+        _drain_hook_pipes(captures, deadline=deadline)
+        if not any(_hook_pipe_has_writer(capture.fd) for capture in captures):
+            break
+        time.sleep(0.01)
+    if not stopped:
+        return
+    if any(_hook_pipe_has_writer(capture.fd) for capture in captures):
+        craft_cli.emit.warning(
+            "The project-variant hook left a process running. "
+            "Snapcraft did not wait for it."
+        )
+        return
+    craft_cli.emit.warning(
+        "The project-variant hook left a child running. Snapcraft stopped it."
+    )
+
+
+def _drain_hook_pipes(captures: tuple[_HookCapture, ...], *, deadline: float) -> None:
+    """Read hook pipes until they go idle or ``deadline`` passes.
+
+    Retained bytes stay within each capture's limit. Nothing is written to
+    Snapcraft's own stderr: that write can block when stderr is a full pipe
+    and would stop the hook timeout from being checked.
+    """
+    for capture in captures:
+        while time.monotonic() < deadline and _read_hook_fd(capture):
+            if not _hook_fd_is_readable(capture.fd):
+                break
+
+
+def _read_hook_fd(capture: _HookCapture) -> bool:
+    """Read one ready chunk. Return False at end of file."""
+    try:
+        chunk = os.read(capture.fd, 4096)
+    except BlockingIOError:
+        return True
+    if not chunk:
+        return False
+    _retain_hook_output(capture, chunk)
+    return True
+
+
+def _retain_hook_output(capture: _HookCapture, chunk: bytes) -> None:
+    """Keep ``chunk`` without letting the capture grow without bound."""
+    if capture.tail:
+        capture.data.extend(chunk)
+        excess = len(capture.data) - capture.limit
+        if excess > 0:
+            del capture.data[:excess]
+        return
+    if capture.overflowed:
+        return
+    room = capture.limit - len(capture.data)
+    if len(chunk) <= room:
+        capture.data.extend(chunk)
+        return
+    capture.data.extend(chunk[:room])
+    capture.overflowed = True
+
+
+def _hook_fd_is_readable(fd: int) -> bool:
+    """Return True when ``fd`` has data waiting."""
+    poller = select.poll()
+    poller.register(fd, select.POLLIN)
+    return bool(poller.poll(0))
+
+
+def _hook_pipe_has_writer(fd: int) -> bool:
+    """Return True when some process still holds the write end of ``fd``."""
+    poller = select.poll()
+    poller.register(fd, select.POLLHUP)
+    events = poller.poll(0)
+    if not events:
+        return True
+    return (events[0][1] & select.POLLHUP) == 0
+
+
+def _stop_hook_process(process: subprocess.Popen[bytes]) -> None:
+    """Stop the hook and any process still in its process group."""
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        if process.poll() is None:
+            process.kill()
+    if process.poll() is None:
+        process.wait()
+
+
+def _raise_hook_failure(message: str, stderr: bytes) -> NoReturn:
+    """Raise because the project-variant hook failed, keeping its standard error."""
+    text = stderr.decode("utf-8", errors="replace").strip()
+    raise errors.SnapcraftError(message, details=text or None)
+
+
+def _parse_project_variant_hook_output(stdout: bytes) -> str:
+    """Return the one relative path printed by the project-variant hook."""
+    try:
+        text = stdout.decode("utf-8")
+    except UnicodeDecodeError:
+        raise errors.SnapcraftError(
+            "The project-variant hook must print one path."
+        ) from None
+    if text.endswith("\n"):
+        text = text[:-1]
+        if text.endswith("\r"):
+            text = text[:-1]
+    if not text or "\0" in text or "\n" in text or "\r" in text:
+        raise errors.SnapcraftError(
+            "The project-variant hook must print one path.",
+            resolution=(
+                "Print a path relative to the project root and no other output."
+            ),
+        )
+    return text
+
+
+def _variant_file_hashes(directory: Path) -> dict[str, bytes]:
+    """Return the SHA-256 of each snapcraft-<name>.yaml file in ``directory``."""
+    try:
+        candidates = list(directory.iterdir())
+    except OSError as err:
+        raise _variant_read_error(directory, err) from err
+
+    hashes: dict[str, bytes] = {}
+    for path in candidates:
+        try:
+            if _PROJECT_FILE_VARIANT.fullmatch(path.name) and path.is_file():
+                hashes[path.name] = hashlib.sha256(path.read_bytes()).digest()
+        except OSError as err:
+            raise _variant_read_error(path, err) from err
+    return hashes
+
+
+def _variant_read_error(path: Path, err: OSError) -> errors.SnapcraftError:
+    """Return the error for a project variant that could not be read."""
+    detail = err.strerror or str(err)
+    return errors.SnapcraftError(
+        f"Could not read project variant {path.as_posix()!r}: {detail}."
     )
 
 
