@@ -26,14 +26,14 @@ execute: |
 
   #diff -u linter-output.txt expected-linter-output.txt
 
-  MATCH "library: libogg.so.0: unused library" < output.txt
+  MATCH "library: 'libogg.so.0': unused library" < output.txt
 
   # `snapcraft lint` uses ldd from the host instead of from the base snap, which causes the linter to not work as expected (#4751)
   if [[ "$base" == "core26" ]]; then
     exit 0
   fi
 
-  MATCH "library: linter-test: missing dependency 'libcaca.so.0'" < output.txt
+  MATCH "library: 'linter-test': missing dependency 'libcaca.so.0'" < output.txt
 
 restore: |
   cd "${SNAP}"
