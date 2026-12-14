@@ -1,5 +1,5 @@
 .. meta::
-    :description: Add configuration options to a snap with a configure hook, a wrapper script, and management scripts, then test them with snap get and snap set.
+    :description: How to add and test the scripts that support the snap configuration options exposed to users.
 
 .. _how-to-add-a-snap-configuration:
 
@@ -177,11 +177,12 @@ Source the scripts in the project file
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 To incorporate options, hooks, and scripts into an existing project file, the app's
-command must be replaced with the wrapper script. The wrapper, hook, and management
-scripts need to be brought into the snap with parts that dump the external
-``src/example-server/bin``, ``src/hooks/bin``, and ``src/utilities/bin`` directories
-respectively. The management script is organized into ``utilities/bin`` so that the
-wrapper and hooks can source it from ``$SNAP/utilities/bin/management``:
+command must be replaced with the wrapper script. To pull the wrapper, hook, and
+management scripts into the snap, add a part for each of the external
+``src/example-server/bin``, ``src/hooks/bin``, and ``src/utilities/bin`` directories.
+You must also organize the management script into the ``utilities/bin`` directory so
+the wrapper and hooks can source it from the ``$SNAP/utilities/bin/management``
+directory:
 
 .. code-block:: yaml
     :caption: snapcraft.yaml
