@@ -52,22 +52,18 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # follows main for early testing of our craft-actions
       - name: Build and test rock
         if: matrix.arch == 'amd64'
-        uses: canonical/craft-actions/rockcraft/pack@main
+        uses: canonical/craft-actions/rockcraft/pack@e7516b4ca506445c62f75062dc688cc54640e6b4 # v1.1.1
         with:
-          # follows candidate for early testing of Rockcraft
-          channel: candidate
           path: rocks/${{ matrix.rock }}
           test: true
 
       # the test suite fails on non-amd64 (snapcraft#6597)
       - name: Build rock
         if: matrix.arch != 'amd64'
-        uses: canonical/craft-actions/rockcraft/pack@main
+        uses: canonical/craft-actions/rockcraft/pack@e7516b4ca506445c62f75062dc688cc54640e6b4 # v1.1.1
         with:
-          channel: candidate
           path: rocks/${{ matrix.rock }}
 
       - name: Upload rock
