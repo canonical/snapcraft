@@ -74,7 +74,7 @@ jobs:
           path: tests
       - name: Kernel plugin test
         run: |
-          spread google:ubuntu-22.04-64:tests/spread/${{ matrix.type }}/kernel
+          spread openstack:ubuntu-22.04-64:tests/spread/${{ matrix.type }}/kernel
 
   remote-build:
     needs: [predicate, snap-build]
@@ -99,11 +99,10 @@ jobs:
         env:
           LAUNCHPAD_TOKEN: "${{ secrets.LAUNCHPAD_TOKEN }}"
         run: |
-          spread google:ubuntu-20.04-64:tests/spread/core20/remote-build-legacy \
-            google:ubuntu-22.04-64:tests/spread/core22/remote-build-legacy \
-            google:ubuntu-22.04-64:tests/spread/core22/remote-build \
-            google:ubuntu-24.04-64:tests/spread/core24/remote-build \
-            google:fedora-39-64:tests/spread/core24/remote-build:no_platforms
+          spread openstack:ubuntu-22.04-64:tests/spread/core20/remote-build-legacy \
+            openstack:ubuntu-22.04-64:tests/spread/core22/remote-build-legacy \
+            openstack:ubuntu-22.04-64:tests/spread/core22/remote-build \
+            openstack:ubuntu-24.04-64:tests/spread/core24/remote-build
 
   matter-sdk:
     needs: [predicate, snap-build]
@@ -127,8 +126,8 @@ jobs:
       - name: matter-sdk test
         run: |
           spread \
-              google:ubuntu-22.04-64:tests/spread/plugins/craft-parts/matter-sdk \
-              google:ubuntu-22.04-64:tests/spread/core24-suites/plugins/matter-sdk
+              openstack:ubuntu-22.04-64:tests/spread/plugins/craft-parts/matter-sdk \
+              openstack:ubuntu-22.04-64:tests/spread/core24-suites/plugins/matter-sdk
 
   colcon-plugins:
     needs: [predicate, snap-build]
@@ -151,11 +150,11 @@ jobs:
           path: tests
       - name: colcon plugin test
         run: |
-          spread google:ubuntu-22.04-64:tests/spread/core24-suites/plugins/colcon-hello \
-            google:ubuntu-22.04-64:tests/spread/core24-suites/plugins/colcon-msg-package \
-            google:ubuntu-22.04-64:tests/spread/core24-suites/plugins/colcon-packages-ignore \
-            google:ubuntu-22.04-64:tests/spread/core24-suites/plugins/colcon-talker-listener \
-            google:ubuntu-22.04-64:tests/spread/plugins/craft-parts/colcon-hello
+          spread openstack:ubuntu-22.04-64:tests/spread/core24-suites/plugins/colcon-hello \
+            openstack:ubuntu-22.04-64:tests/spread/core24-suites/plugins/colcon-msg-package \
+            openstack:ubuntu-22.04-64:tests/spread/core24-suites/plugins/colcon-packages-ignore \
+            openstack:ubuntu-22.04-64:tests/spread/core24-suites/plugins/colcon-talker-listener \
+            openstack:ubuntu-22.04-64:tests/spread/plugins/craft-parts/colcon-hello
 
   extensions:
     needs: [predicate, snap-build]
@@ -178,7 +177,7 @@ jobs:
           path: tests
       - name: extensions test
         run: |
-          spread google.*:tests/spread/extensions/
+          spread openstack.*:tests/spread/extensions/
 
   core20-plugins:
     needs: [predicate, snap-build]
@@ -201,7 +200,7 @@ jobs:
           path: tests
       - name: core20 plugins test
         run: |
-          spread google:ubuntu-20.04-64:tests/spread/plugins/v2/
+          spread openstack:ubuntu-22.04-64:tests/spread/plugins/v2/
 
   snapd-bases:
     needs: [predicate, snap-build]
@@ -224,7 +223,7 @@ jobs:
           path: tests
       - name: Spread test
         run: |
-          spread google:ubuntu-20.04-64:tests/spread/snaps/bases google:ubuntu-20.04-64:tests/spread/snaps/snapd
+          spread openstack:ubuntu-22.04-64:tests/spread/snaps/bases openstack:ubuntu-22.04-64:tests/spread/snaps/snapd
 
   squid-proxy:
     needs: [predicate, snap-build]
@@ -247,4 +246,4 @@ jobs:
           path: tests
       - name: Spread test
         run: |
-          spread google:ubuntu-24.04-64:tests/spread/core24/squid-proxy google:ubuntu-22.04-64:tests/spread/core22/squid-proxy
+          spread openstack:ubuntu-24.04-64:tests/spread/core24/squid-proxy openstack:ubuntu-22.04-64:tests/spread/core22/squid-proxy
