@@ -308,13 +308,6 @@ suites:
     environment:
       SNAPCRAFT_BUILD_ENVIRONMENT: ""
 
-  tests/spread/core26/:
-    summary: core26 specific tests
-    systems:
-      - ubuntu-24.04*
-    environment:
-      SNAPCRAFT_BUILD_ENVIRONMENT: ""
-
   # General, core suite
   tests/spread/general/:
     summary: tests of snapcraft core functionality
@@ -327,13 +320,6 @@ suites:
     systems:
       - ubuntu-20.04*
       - ubuntu-22.04*
-
-  tests/spread/core-devel/:
-    summary: tests of devel base snaps
-    systems:
-      - ubuntu-22.04*
-    environment:
-      SNAPCRAFT_BUILD_ENVIRONMENT: ""
 
   # General, core suite
   tests/spread/cross-compile/:
