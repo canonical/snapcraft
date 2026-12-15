@@ -66,7 +66,7 @@ class LinterIssue(pydantic.BaseModel):
     def __str__(self):
         """Use short formatted issue as the string representation."""
         if self.filename:
-            msg = f"{self.name!s}: {self.filename}: {self.text}"
+            msg = f"{self.name!s}: {self.filename!r}: {self.text}"
         else:
             msg = f"{self.name!s}: {self.text}"
 
