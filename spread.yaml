@@ -214,7 +214,7 @@ suites:
   tests/spread/core20/:
     summary: core20 specific tests
     systems:
-      - ubuntu-20.04*
+      - ubuntu-22.04*
 
   tests/spread/core22/:
     summary: core22 specific tests
@@ -312,35 +312,32 @@ suites:
   tests/spread/general/:
     summary: tests of snapcraft core functionality
     systems:
-      - ubuntu-20.04*
       - ubuntu-22.04*
 
   tests/spread/general/hooks/:
     summary: tests of snapcraft hook functionality
     systems:
-      - ubuntu-20.04*
       - ubuntu-22.04*
 
   # General, core suite
   tests/spread/cross-compile/:
     summary: tests of supported cross-compile functionality
     systems:
-      - ubuntu-20.04
-      - ubuntu-20.04-64
-      - ubuntu-20.04-amd64
+      - ubuntu-22.04
+      - ubuntu-22.04-64
+      - ubuntu-22.04-amd64
 
   # Use of multipass and lxd build providers
   tests/spread/providers/:
     summary: tests of snapcraft using build providers
     systems:
-      - ubuntu-20.04-64
       - ubuntu-22.04-64
     kill-timeout: 180m
     priority: 90 # Run this test relatively early since fetching images can take time
   tests/spread/providers/legacy/:
     summary: tests of snapcraft using build providers
     systems:
-      - ubuntu-20.04-64
+      - ubuntu-22.04-64
     kill-timeout: 180m
     priority: 90 # Run this test relatively early since fetching images can take time
 
@@ -348,7 +345,7 @@ suites:
   tests/spread/plugins/v2/:
     summary: tests of snapcraft's v2 plugins
     systems:
-      - ubuntu-20.04*
+      - ubuntu-22.04*
     manual: true
   tests/spread/plugins/craft-parts/:
     summary: tests of snapcraft's craft-part's based plugins
