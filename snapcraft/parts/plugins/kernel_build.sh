@@ -486,7 +486,9 @@ build_deb_pkg() {
   # Clean any leftover DKMS staging trees from previous builds to prevent
   # 'tree already contains' errors from dkms-build on incremental runs
   for _dkms_dir in "${KERNEL_SRC}/debian/build/build-${kconfigflavour}/"*dkms; do
-    [ -d "${_dkms_dir}" ] && rm -rf "${_dkms_dir}/build" "${_dkms_dir}/source" || true
+    if [ -d "${_dkms_dir}" ]; then
+      rm -rf "${_dkms_dir}/build" "${_dkms_dir}/source" || true
+    fi
   done
 
   # To build a deb we must be present in the source directory, which is ${KERNEL_SRC}
