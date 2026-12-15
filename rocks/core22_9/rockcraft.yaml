@@ -28,7 +28,6 @@ parts:
     source: ../..
     python-requirements:
       - uv-requirements.txt
-      - requirements-jammy.txt
     overlay-packages:
       # Installs python3-venv into the overlay so the rock's apt/dpkg records
       # it as installed. Otherwise a project installing it as a build-package
@@ -45,9 +44,10 @@ parts:
       # the one provided by the overlay, so the venv symlinks to it.
       mkdir -p "${CRAFT_PART_INSTALL}/usr/bin"
       cp -aL /usr/bin/python3.10 "${CRAFT_PART_INSTALL}/usr/bin/"
-      uv export --no-dev --no-emit-workspace --output-file uv-requirements.txt
-      echo "python-apt @ https://launchpad.net/ubuntu/+archive/primary/+sourcefiles/python-apt/2.4.0ubuntu4/python-apt_2.4.0ubuntu4.tar.xz \
-      --hash=sha256:4ab9c915d1295afbf2ca197993454d3659bb8dee4e9cd39ceba9efe5970873cc" > requirements-jammy.txt
+      # The dev-jammy group provides python-apt from a Canonical wheel index,
+      # and --emit-index-url tells pip where to find it. Hashes must be
+      # omitted because uv can't hash the wheels from that index.
+      uv export --no-dev --no-emit-workspace --no-hashes --group dev-jammy --emit-index-url --output-file uv-requirements.txt
       craftctl default
       # Get the version verbatim from the built Snapcraft package.
       version="$(sed -n 's/^Version: //p' "${CRAFT_PART_INSTALL}"/lib/python3*/site-packages/snapcraft-*.dist-info/METADATA | head -n1)"
