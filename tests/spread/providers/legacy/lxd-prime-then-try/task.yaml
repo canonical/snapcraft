@@ -14,6 +14,11 @@ prepare: |
 
 restore: |
   SUDO_CMD="sudo -iu ubuntu env -i PATH=$PATH"
+  # Pass the proxy through the scrubbed environment so the nested
+  # container can reach the network.
+  if [ -n "${http_proxy:-}" ]; then
+    SUDO_CMD="$SUDO_CMD http_proxy=$http_proxy https_proxy=${https_proxy:-} no_proxy=${no_proxy:-}"
+  fi
 
   # export the full path for sudo to work
   SNAP_DIR="$(realpath "$SNAP_DIR")"
@@ -31,6 +36,11 @@ restore: |
 
 execute: |
   SUDO_CMD="sudo -iu ubuntu env -i PATH=$PATH"
+  # Pass the proxy through the scrubbed environment so the nested
+  # container can reach the network.
+  if [ -n "${http_proxy:-}" ]; then
+    SUDO_CMD="$SUDO_CMD http_proxy=$http_proxy https_proxy=${https_proxy:-} no_proxy=${no_proxy:-}"
+  fi
 
   # export the full path for sudo to work
   SNAP_DIR="$(realpath "$SNAP_DIR")"
