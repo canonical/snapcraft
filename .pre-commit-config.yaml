@@ -22,10 +22,12 @@ repos:
         args: [--fix, --exit-non-zero-on-fix]
       # Run the formatter
       - id: ruff-format
-  - repo: https://github.com/astral-sh/ty-pre-commit
-    rev: "v1.4.0"
-    hooks:
-      - id: ty
+  # Disabled: uv check fails with platform-specific groups for python-apt.
+  # https://github.com/astral-sh/uv/issues/22796
+  # - repo: https://github.com/astral-sh/ty-pre-commit
+  #   rev: "v1.4.0"
+  #   hooks:
+  #     - id: ty
   - repo: https://github.com/pre-commit/mirrors-prettier
     rev: "v4.0.0-alpha.8" # Intentionally blank, despite the warning.
     hooks:
