@@ -266,13 +266,13 @@ exclude_patterns = [
 
 # Adds custom CSS files, located remotely or in 'html_static_path'.
 html_css_files = [
-    "css/cookie-banner.css",
+    "https://assets.ubuntu.com/v1/d86746ef-cookie_banner.css",
     "css/support-chart.css",
 ]
 
 # Adds custom JavaScript files, located remotely or in 'html_static_path'.
 html_js_files = [
-    "js/bundle.js",
+    "https://assets.ubuntu.com/v1/287a5e8f-bundle.js",
     "https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js",
     "js/support-chart.js",
     "js/overwrite-links.js",
