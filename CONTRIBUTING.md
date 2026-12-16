@@ -94,7 +94,7 @@ Snapcraft.
 
 ### Research the topic
 
-All significant work in Snapcraft should be tied to an existing issue or ticket.
+All work in Snapcraft must be tied to an existing issue or ticket.
 
 Once you find an issue that you'd like to work on, it's best to reach out so that a
 Snapcraft maintainer can assign the ticket to you before starting. This process varies

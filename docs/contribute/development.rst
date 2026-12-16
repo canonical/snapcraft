@@ -254,8 +254,8 @@ Commit early and often. It's normal to make multiple commits for a single piece 
 especially when you come back to review it later. It's a good habit that keeps your
 changes safe.
 
-Committing triggers the pre-commit hook, which runs autoformatters. If any files were
-autoformatted, re-add them and redo the commit.
+Committing triggers the pre-commit hook, which runs formatting tools. If any files were
+formatted, re-add them and redo the commit.
 
 .. admonition:: Complex commits
     :class: tip
@@ -265,7 +265,7 @@ autoformatted, re-add them and redo the commit.
     commits. A commit shouldn't, for example, refactor code *and* fix a bug.
 
     In some cases, multiple types could be appropriate because of the nature of the
-    commit. This happens often with thee ``test`` and ``docs`` types.
+    commit. This happens often with the ``test`` and ``docs`` types.
 
     If you decide to make a complex commit, select the highest-ranked type that fits:
 
@@ -328,7 +328,7 @@ Once all suggestions are addressed, both maintainers will approve the PR. **Afte
 is approved, there may be a delay before merge.** The maintainers might need time to
 coordinate the PR with other active developments.
 
-After approval, **don't** force-push to your branch. It's difficult for the maintainers
+After approval, **do not** force-push to your branch. It's difficult for the maintainers
 to see whether any additional changes mixed into the push.
 
 Once the PR is merged, your work is complete.

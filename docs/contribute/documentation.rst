@@ -1,7 +1,7 @@
 .. meta::
     :description: How to make a documentation change in Snapcraft. Develop, test, and review documents in the standard workflow.
 
-:relatedlinks: https://diataxis.fr, [Ubuntu&#32;Style&#32;Guide](https://docs.ubuntu.com/styleguide), [Starcraft&#32;style&#32;guide](https://canonical-starflow.readthedocs-hosted.com/how-to/starcraft-style-guide), [reStructuredText&#32;syntax&#32;reference](https://canonical-starter-pack.readthedocs-hosted.com/stable/reference/rst-syntax-reference)
+:relatedlinks: https://diataxis.fr, [Ubuntu&#32;Style&#32;Guide](https://docs.ubuntu.com/styleguide), [Starcraft&#32;style&#32;guide](https://documentation.ubuntu.com/starflow/latest/how-to/starcraft-style-guide), [reStructuredText&#32;syntax&#32;reference](https://canonical-starter-pack.readthedocs-hosted.com/stable/reference/rst-syntax-reference)
 
 
 .. _contribute-to-this-documentation:
@@ -64,8 +64,8 @@ Inside the project directory, set up the development environment:
 
 .. code-block:: bash
 
-    make docs-setup
-    make docs-lint
+    make setup-docs
+    make lint-docs
 
 If these commands complete without error, your environment is ready.
 
@@ -109,7 +109,7 @@ branch.
 
             git fetch upstream
             git switch -c <new-branch-name> upstream/hotfix/<current-release>
-            make docs-setup
+            make setup-docs
 
     .. tab-item:: Future releases
 
@@ -120,7 +120,7 @@ branch.
             git switch main
             git pull upstream main
             git switch -c <new-branch-name>
-            make docs-setup
+            make setup-docs
 
 If your task has no GitHub issue, make the branch name succinct and memorable, so that
 you can keep track of your different branches. A useful format is to start the name with
@@ -179,7 +179,7 @@ If everything looks good, check for problems in your document sources:
 
 .. code-block:: bash
 
-    make docs-lint
+    make lint-docs
 
 
 Commit
@@ -203,8 +203,8 @@ Commit early and often. It's normal to make multiple commits for a single piece 
 especially when you come back to review it later. It's a good habit that keeps your
 changes safe.
 
-Committing triggers the pre-commit hook, which runs autoformatters. If any files were
-autoformatted, re-add them and redo the commit.
+Committing triggers the pre-commit hook, which runs formatting tools. If any files were
+formatted, re-add them and redo the commit.
 
 
 Review with the team
@@ -254,7 +254,7 @@ Once all suggestions are addressed, both maintainers will approve the PR. **Afte
 is approved, there may be a delay before merge.** The maintainers might need time to
 coordinate the PR with other active developments.
 
-After approval, **don't** force-push to your branch. It's difficult for the maintainers
+After approval, **do not** force-push to your branch. It's difficult for the maintainers
 to see whether any additional changes mixed into the push.
 
 Once the PR is merged, your work is complete.
