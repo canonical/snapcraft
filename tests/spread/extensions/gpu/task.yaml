@@ -8,11 +8,6 @@ prepare: |
   . "$TOOLS_DIR/snapcraft-yaml.sh"
   set_base "$SNAP_DIR/snap/snapcraft.yaml"
 
-  # remove this once mesa-2604 is available on stable (#6238)
-  if [[ "$SPREAD_SYSTEM" =~ ubuntu-26.04 ]]; then
-    snap install mesa-2604 --edge
-  fi
-
 execute: |
   # This test is only intended to run on amd64, where the content snap is available
   [ "$(dpkg --print-architecture)" = "amd64" ] || exit 0
