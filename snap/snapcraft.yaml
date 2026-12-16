@@ -234,9 +234,11 @@ parts:
       ${SNAP}/libexec/snapcraft/craftctl default
 
       version="$(uv pip show snapcraft | grep "Version:" | cut -d' ' -f2)"
+      # strip the ".d<date>" dirty-workdir suffix to stay under the 32-character snap version limit
+      version="${version%.d*}"
       ${SNAP}/libexec/snapcraft/craftctl set version="$version"
 
-      [ -n "$(echo $version | grep "+git")" ] && grade=devel || grade=stable
+      [ -n "$(echo $version | grep "post")" ] && grade=devel || grade=stable
       sed -i -e '1 s|^#!/.*|#!/snap/snapcraft/current/bin/python -E|' $SNAPCRAFT_PART_INSTALL/bin/craftctl
       ${SNAP}/libexec/snapcraft/craftctl set grade="$grade"
 

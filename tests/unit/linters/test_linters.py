@@ -44,11 +44,11 @@ class TestLinterReport:
         linters.report(issues)
         assert emitter.interactions == [
             call("message", "Lint OK:"),
-            call("message", "- test: foo.txt: With filename (https://some/url)"),
+            call("message", "- test: 'foo.txt': With filename (https://some/url)"),
             call("message", "Lint warnings:"),
             call("message", "- test: Without filename (https://some/url)"),
             call("message", "Lint errors:"),
-            call("message", "- test: bar.txt: Some error (https://some/url)"),
+            call("message", "- test: 'bar.txt': Some error (https://some/url)"),
         ]
 
     def test_linter_report_intermediate(self, emitter, linter_issue):
@@ -64,7 +64,7 @@ class TestLinterReport:
             call("progress", "Lint OK:", permanent=True),
             call(
                 "progress",
-                "- test: foo.txt: With filename (https://some/url)",
+                "- test: 'foo.txt': With filename (https://some/url)",
                 permanent=True,
             ),
             call("progress", "Lint warnings:", permanent=True),
@@ -76,7 +76,7 @@ class TestLinterReport:
             call("progress", "Lint errors:", permanent=True),
             call(
                 "progress",
-                "- test: bar.txt: Some error (https://some/url)",
+                "- test: 'bar.txt': Some error (https://some/url)",
                 permanent=True,
             ),
         ]
