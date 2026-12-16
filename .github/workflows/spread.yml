@@ -19,6 +19,7 @@ jobs:
         with:
           fetch-depth: 0
 
+      # Skip the spread tests when only documentation or rocks were changed.
       - name: Check which files changed
         id: filter
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -27,7 +28,7 @@ jobs:
           # If we ever need to filter only for docs, glob 'docs/**/*' and '**/*.md'
           filters: |
             source-files:
-              - '!({docs/**,*.md,**/*.md,.readthedocs.yaml})'
+              - '!({docs/**,*.md,**/*.md,.readthedocs.yaml,rocks/**})'
 
       # speed up build times by using wheels, when available
       - name: Use wheels

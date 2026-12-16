@@ -178,3 +178,10 @@ dmypy.json
 # .NET build artifacts
 /tests/**/bin/
 /tests/**/obj/
+
+# Rocks build artifacts
+*.rock
+rocks/*/tests/spread/**/parts
+rocks/*/tests/spread/**/prime
+rocks/*/tests/spread/**/stage
+.craft-spread-*/
