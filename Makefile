@@ -36,6 +36,11 @@ endif
 .PHONY: lint
 lint: lint-ruff lint-codespell lint-mypy lint-prettier lint-pyright lint-shellcheck lint-docs lint-twine lint-uv-lockfile  ## Run all linters
 
+# Compatibility targets for starflow's lint-python workflow.
+.PHONY: lint-code docs-lint
+lint-code: lint
+docs-lint: lint-docs
+
 .PHONY: pack
 pack: pack-pip  ## Build all packages
 

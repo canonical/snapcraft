@@ -6,12 +6,19 @@ environment:
 prepare: |
   #shellcheck source=tests/spread/tools/snapcraft-yaml.sh
   . "$TOOLS_DIR/snapcraft-yaml.sh"
-  set_base "$SNAP_DIR/snap/snapcraft.yaml"
+  # Pin core20: the legacy suite tests the legacy provider path, where the
+  # legacy-only flags and flows (--target-arch, --use-lxd try) are honored.
+  sed -i "s/^base:.*/base: core20/g" "$SNAP_DIR/snap/snapcraft.yaml"
 
   chown ubuntu "$SNAP_DIR"
 
 restore: |
   SUDO_CMD="sudo -iu ubuntu env -i PATH=$PATH"
+  # Pass the proxy through the scrubbed environment so the nested
+  # container can reach the network.
+  if [ -n "${http_proxy:-}" ]; then
+    SUDO_CMD="$SUDO_CMD http_proxy=$http_proxy https_proxy=${https_proxy:-} no_proxy=${no_proxy:-}"
+  fi
 
   # export the full path for sudo to work
   SNAP_DIR="$(realpath "$SNAP_DIR")"
@@ -29,6 +36,11 @@ restore: |
 
 execute: |
   SUDO_CMD="sudo -iu ubuntu env -i PATH=$PATH"
+  # Pass the proxy through the scrubbed environment so the nested
+  # container can reach the network.
+  if [ -n "${http_proxy:-}" ]; then
+    SUDO_CMD="$SUDO_CMD http_proxy=$http_proxy https_proxy=${https_proxy:-} no_proxy=${no_proxy:-}"
+  fi
 
   # export the full path for sudo to work
   SNAP_DIR="$(realpath "$SNAP_DIR")"

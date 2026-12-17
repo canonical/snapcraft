@@ -6,7 +6,10 @@ environment:
 prepare: |
   #shellcheck source=tests/spread/tools/snapcraft-yaml.sh
   . "$TOOLS_DIR/snapcraft-yaml.sh"
-  set_base "$SNAP_DIR/snap/snapcraft.yaml"
+  # Pin core20: this test exercises the legacy --target-arch flag, which is
+  # only honored for core20 projects. The runner's OS version is irrelevant
+  # since the core20 build runs in a managed core20 instance.
+  sed -i "s/^base:.*/base: core20/g" "$SNAP_DIR/snap/snapcraft.yaml"
 
   # For gcc and dpkg-architecture.
   apt-get install -y dpkg-dev gcc

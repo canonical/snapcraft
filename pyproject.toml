@@ -30,7 +30,9 @@ dependencies = [
     # Pygit2 and libgit2 need to match versions.
     # Further info: https://www.pygit2.org/install.html#version-numbers
     # 1.18 is the last minor version that supports Python 3.10
-    "pygit2~=1.18.2",
+    "pygit2>=1.18.2,<1.19.0; python_version<'3.14'",
+    # 1.19+ ships wheels for Python 3.14 (Ubuntu 26.04 and core26)
+    "pygit2>=1.19.0,<1.21.0; python_version>='3.14'",
     # Snapcraft directly only cares about pylxd on Linux. However, as a note for
     # packagers: As of 3.1.0, craft-providers depends on pylxd on all platforms.
     # If we drop the direct dependency we will remove the following line, but pylxd
@@ -43,8 +45,7 @@ dependencies = [
     "requests-toolbelt",
     "requests-unixsocket2",
     "requests>=2.32.4",
-    # setuptools >= 80.9 has a noisy warning about pkg_resources
-    "setuptools>=69.0,<80.9.0",
+    "setuptools~=84.2.1",
     "simplejson",
     "snap-helpers",
     "tabulate",
@@ -83,7 +84,9 @@ dev = [
     "pyinstaller ; sys_platform == 'win32'",
     "pymacaroons",
     "pyramid",
-    "pytest",
+    # pytest 9.2 breaks monkeypatch teardown on proxy objects (e.g. the
+    # legacy fake servers' Repository patches).
+    "pytest>=9.0.3,<9.2",
     "pytest-cov",
     "pytest-check",
     "pytest-mock",
@@ -100,7 +103,6 @@ docs = [
     "sphinx-sitemap~=2.6.0",
     "sphinx-substitution-extensions",
     "sphinx-toolbox",
-    "sphinxcontrib-details-directive",
     "sphinxext-rediraffe==0.3.0",
     "docutils>=0.21",
     "pydantic-kitbash~=1.0",
@@ -321,6 +323,7 @@ lint.ignore = [
     "S106",    # Allow Possible hardcoded password.
     "S108",    # Allow Probable insecure usage of temporary file or directory
     "PLR0913", # Allow many arguments for test functions (useful if we need many fixtures)
+    "PLR0917", # Allow many positional arguments for test functions (useful if we need many fixtures)
     "PLR2004", # Allow magic values in tests
     "SLF",     # Allow accessing private members from tests.
 ]
