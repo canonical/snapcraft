@@ -160,6 +160,15 @@ Snapcraft 8.14.5
 - `#6139`_ The :ref:`reference-colcon-plugin` now correctly stages packages from ROS
   content sharing snaps that have no upstream release.
 
+.. _release-notes-fixes-8.14.6:
+
+Snapcraft 8.14.6
+~~~~~~~~~~~~~~~~
+
+- `#4958 <https://github.com/canonical/snapcraft/issues/4958>`__ Recommend using newer
+  versions of snapcraft
+
+
 Contributors
 ------------
 
@@ -176,6 +185,7 @@ this release.
 :literalref:`@medubelko<https://github.com/medubelko>`,
 :literalref:`@MirkoFerrati<https://github.com/MirkoFerrati>`,
 :literalref:`@mr-cal<https://github.com/mr-cal>`,
+:literalref:`@rizqiamad <https://github.com/rizqiamad>`,
 and :literalref:`@tigarmo<https://github.com/tigarmo>`.
 
 .. _craft-parts#1346: https://github.com/canonical/craft-parts/pull/1346
