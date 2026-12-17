@@ -100,6 +100,8 @@ def test_accepted_artifacts(new_dir, emitter, snapcraft_yaml):
         "keys/key2.asc",
         "local/file",
         "local/dir/file",
+        "snapcraft-fips.yaml",
+        "project-variant",
     ]
 
     for file_asset in file_assets:

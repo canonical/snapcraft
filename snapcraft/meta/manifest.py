@@ -34,6 +34,8 @@ class Manifest(craft_application.models.CraftBaseModel):
     snapcraft_started_at: str
     snapcraft_os_release_id: str
     snapcraft_os_release_version_id: str
+    # Project file that was built, relative to the project root.
+    snapcraft_project_file: str
 
     # Project fields
     name: str
@@ -69,6 +71,7 @@ def write(  # noqa PLR0913
     image_information: str,
     start_time: datetime,
     primed_stage_packages: list[str],
+    project_file: str,
 ):
     """Create a manifest.yaml file."""
     snap_dir = prime_dir / "snap"
@@ -91,6 +94,7 @@ def write(  # noqa PLR0913
         snapcraft_started_at=start_time.isoformat("T") + "Z",
         snapcraft_os_release_id=osrel.name().lower(),
         snapcraft_os_release_version_id=osrel.version_id().lower(),
+        snapcraft_project_file=project_file,
         # Project fields
         name=project.name,
         version=version,

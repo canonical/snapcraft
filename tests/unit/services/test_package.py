@@ -390,6 +390,7 @@ def test_write_metadata_with_manifest(
     manifest = models.Manifest.model_validate(manifest_dict)
 
     assert manifest.snapcraft_version == __version__
+    assert manifest_dict["snapcraft-project-file"] == "snapcraft.yaml"
     assert (
         dt.datetime.fromisoformat(manifest.snapcraft_started_at[:-1])
         == fake_services.lifecycle._start_time
@@ -660,6 +661,31 @@ def test_gen_extra_assets_with_manifest_project_file(
         package_service._services.get("project").resolve_project_file_path(),
         fake_services.lifecycle.prime_dir / "snap" / "snapcraft.yaml",
     ) in package_service._gen_extra_assets()
+
+
+@pytest.mark.parametrize("filename", ["snapcraft-fips.yaml", ".snapcraft.yaml"])
+def test_manifest_project_file_is_packed_as_snapcraft_yaml(
+    filename, monkeypatch, default_project, fake_services, setup_project, tmp_path
+):
+    """The packed project file is snap/snapcraft.yaml, whatever the source name."""
+    monkeypatch.setenv("SNAPCRAFT_BUILD_INFO", "1")
+    setup_project(fake_services, default_project.marshal(), write_project=True)
+    package_service = cast(Package, fake_services.get("package"))
+    variant = tmp_path / filename
+    variant.write_text("name: fips\n", encoding="utf-8")
+    monkeypatch.setattr(
+        package_service._services.get("project"),
+        "resolve_project_file_path",
+        lambda: variant,
+    )
+
+    package_service._materialize_extra_assets(None)
+
+    prime_dir = fake_services.lifecycle.prime_dir
+    assert (prime_dir / "snap" / "snapcraft.yaml").read_text(encoding="utf-8") == (
+        "name: fips\n"
+    )
+    assert not (prime_dir / "snap" / filename).exists()
 
 
 def test_gen_extra_assets_with_project_gui(

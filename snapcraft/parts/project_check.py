@@ -26,6 +26,10 @@ from snapcraft import errors, models
 
 _EXPECTED_SNAP_DIR_PATTERNS = {
     re.compile(r"^snapcraft.yaml$"),
+    # Project variants and the hook that selects them live beside the recipe.
+    # Moving them to local/ would hide them from selection.
+    re.compile(r"^snapcraft-.+\.yaml$"),
+    re.compile(r"^project-variant$"),
     re.compile(r"^.snapcraft([/|\\]state)?$"),
     re.compile(r"^hooks([/|\\].*)?$"),
     re.compile(r"^keys([/|\\].*\.(asc))?$"),

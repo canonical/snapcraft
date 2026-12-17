@@ -44,6 +44,12 @@ class SnapcraftServiceFactory(ServiceFactory):
     """Snapcraft-specific Service Factory."""
 
     project: models.Project | None = None
+    # Startup sets this before the project service is created. Project loads
+    # follow it, so version and shell completion do not run project-variant.
+    run_project_variant_hook: bool = True
+    # Set when startup catches a selection error, so the later project load
+    # reports that error instead of running project-variant again.
+    project_file_error: Exception | None = None
 
     # Allow static type check to report correct types for Snapcraft services
     if TYPE_CHECKING:

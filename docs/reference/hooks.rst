@@ -68,6 +68,9 @@ hook executable:
 Hook executables in ``snap/hooks/`` are automatically copied into the snap during
 the prime step. See :ref:`explanation-parts-lifecycle` for details.
 
+``project-variant`` is not a snap hook. Place it beside the default project file.
+See :ref:`reference-project-variant-hook`.
+
 Adding a hook from a part
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 

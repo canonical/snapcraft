@@ -156,6 +156,12 @@ class Lifecycle(LifecycleService):
         osrel = os_release.OsRelease()
         version = utils.process_version(project.version)
         build_for = self._services.get("build_plan").plan()[0].build_for
+        project_service = self._services.get("project")
+        selected = project_service.resolve_project_file_path()
+        # The project service returns a project-root-relative path. The test
+        # double returns an absolute path inside that directory.
+        if selected.is_absolute():
+            selected = selected.relative_to(project_service._project_dir)
 
         return models.Manifest(
             # Snapcraft annotations
@@ -163,6 +169,7 @@ class Lifecycle(LifecycleService):
             snapcraft_started_at=self._start_time.isoformat("T") + "Z",
             snapcraft_os_release_id=osrel.name().lower(),
             snapcraft_os_release_version_id=osrel.version_id().lower(),
+            snapcraft_project_file=selected.as_posix(),
             # Project fields
             name=project.name,
             version=version,

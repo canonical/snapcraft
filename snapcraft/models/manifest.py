@@ -29,6 +29,8 @@ class Manifest(BaseMetadata):
     snapcraft_started_at: str
     snapcraft_os_release_id: str
     snapcraft_os_release_version_id: str
+    # Project file that was built, relative to the project root.
+    snapcraft_project_file: str
 
     # Project fields
     name: str

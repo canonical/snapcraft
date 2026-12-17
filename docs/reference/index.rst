@@ -25,6 +25,7 @@ The main object inside a snap project is a configurable project file. Read on fo
 complete reference of the structure and contents of this file.
 
 - :ref:`snapcraft.yaml reference <reference-snapcraft-yaml>`
+- :ref:`reference-project-files`
 - :ref:`reference-extensions`
 
 
@@ -63,6 +64,7 @@ support (LTS) for it.
     :hidden:
 
     snapcraft-yaml
+    project-files
     commands
     build-environment-options
     bases

@@ -12,12 +12,14 @@ About snapcraft.yaml
 Every snap project depends on a file called ``snapcraft.yaml``, which dictates what goes
 into the snap and how it's built.
 
-The file can be stored in any of the following locations in a project:
+Snapcraft uses the first of these files that exists, in this order:
 
 - ``<project>/snapcraft.yaml``
-- ``<project>/.snapcraft.yaml``
 - ``<project>/snap/snapcraft.yaml``
 - ``<project>/build-aux/snap/snapcraft.yaml``
+- ``<project>/.snapcraft.yaml``
+
+To load that file or a project variant beside it, see :ref:`how-to-select-a-project-file`.
 
 For ease of comprehension, the file's keys are usually organized into four sections:
 
