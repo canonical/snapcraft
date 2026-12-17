@@ -83,10 +83,10 @@ class StoreMetricsCommand(AppCommand):
         parser.add_argument(
             "--format",
             metavar="format",
-            help="Format for output",
             type=str,
             choices=["table", "json"],
-            required=True,
+            default="table",
+            help="Format for output. Defaults to table.",
         )
 
     @override

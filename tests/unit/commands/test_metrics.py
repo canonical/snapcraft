@@ -178,6 +178,29 @@ def test_metrics_no_data(
     emitter.assert_interactions([])
 
 
+@pytest.mark.parametrize(
+    ("format_args", "expected"),
+    [
+        pytest.param([], "table", id="default"),
+        pytest.param(["--format", "table"], "table", id="table"),
+        pytest.param(["--format", "json"], "json", id="json"),
+    ],
+)
+def test_metrics_format_argument(
+    metrics_command: StoreMetricsCommand,
+    format_args: list[str],
+    expected: str,
+) -> None:
+    parser = argparse.ArgumentParser()
+    metrics_command.fill_parser(parser)
+
+    parsed_args = parser.parse_args(
+        ["fakesnap", "--name", "daily_device_change", *format_args]
+    )
+
+    assert parsed_args.format == expected
+
+
 def test_metrics_overview() -> None:
     expected = textwrap.dedent(
         """
