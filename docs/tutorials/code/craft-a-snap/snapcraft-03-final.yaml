@@ -8,11 +8,11 @@ description: |
   which is the 'block' font).
   This snap is not endorsed by the pyfiglet project.
 
-platforms:
-  amd64:
-
 grade: stable
 confinement: strict
+
+platforms:
+  amd64:
 
 parts:
   pyfiglet:

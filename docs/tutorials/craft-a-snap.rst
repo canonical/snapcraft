@@ -129,12 +129,15 @@ in the template describe how to use these keys.
 
 Mirror these first five keys:
 
-.. literalinclude:: code/craft-a-snap/snapcraft.yaml
+.. literalinclude:: code/craft-a-snap/snapcraft-01-basic.yaml
     :language: yaml
     :caption: snapcraft.yaml
     :start-at: name: ukuzama-pyfiglet
-    :end-at: amd64:
+    :end-at: confinement: devmode
     :emphasize-lines: 1-10
+
+Keep the ``grade`` and ``confinement`` keys from the template. With the ``core24`` base,
+``confinement`` is required, so the snap won't pack without it.
 
 As this is a personal snap, we prepended the project name with the user name. You might
 encounter other snaps in the Snap Store with naming that follows this pattern -- it's
@@ -155,7 +158,8 @@ tutorial, we should constrain our snap to only build on the current CPU architec
 a later point, when you're able to test on other platforms, you could widen the coverage
 to other architectures.
 
-Add the ``platforms`` key after the project information:
+Add the ``platforms`` key immediately after the ``grade`` and ``confinement`` keys, which
+we'll work with later on:
 
 .. literalinclude:: code/craft-a-snap/snapcraft.yaml
     :language: yaml
