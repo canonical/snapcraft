@@ -292,14 +292,19 @@ def test_pack_snap_error(mocker, new_dir, fake_process):
         b"\"pack-error foo=bar\" (legal: '^[A-Za-z0-9/. _#:$-]*$')",
         returncode=1,
     )
-    with pytest.raises(errors.SnapcraftError) as raised:
+    with pytest.raises(errors.SnapcraftCommandError) as raised:
         pack.pack_snap(new_dir, output=str(new_dir))
 
-    assert str(raised.value) == (
-        """Cannot pack snap: error: cannot validate snap "pack-error": """
+    assert str(raised.value) == "Cannot pack snap"
+    assert raised.value.stderr == (
+        """error: cannot validate snap "pack-error": """
         """invalid definition of application "pack-error": """
         """app description field 'command' contains illegal "pack-error foo=bar" """
         """(legal: '^[A-Za-z0-9/. _#:$-]*$')"""
+    )
+    command = ["snap", "pack", "--check-skeleton", new_dir]
+    assert raised.value.details == (
+        f"Command '{command}' returned non-zero exit status 1."
     )
 
 
@@ -358,3 +363,25 @@ def test_pack_component_error(fake_process, new_dir):
     )
 
     assert name == "my-snap+component_1.0.comp"
+
+
+def test_pack_component_refresh_snapd_error(fake_process, new_dir):
+    fake_process.register_subprocess(
+        ["snap", "pack", str(new_dir / "in"), str(new_dir / "out")],
+        returncode=1,
+    )
+    fake_process.register_subprocess(
+        ["snap", "refresh", "--edge", "snapd"],
+        returncode=1,
+    )
+
+    with pytest.raises(errors.SnapcraftCommandError) as raised:
+        pack.pack_component(
+            directory=new_dir / "in",
+            output_dir=new_dir / "out",
+        )
+
+    assert str(raised.value) == (
+        "Command '['snap', 'refresh', '--edge', 'snapd']' "
+        "returned non-zero exit status 1."
+    )

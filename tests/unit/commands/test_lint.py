@@ -531,7 +531,9 @@ def test_lint_managed_mode_snap_install_error(
 
     # register subprocess calls
     fake_process.register_subprocess(
-        ["snap", "install", str(fake_snap_file), "--dangerous"], returncode=1
+        ["snap", "install", str(fake_snap_file), "--dangerous"],
+        stderr=b"error: cannot install snap file",
+        returncode=1,
     )
 
     # mock data from the unsquashed snap
@@ -548,6 +550,7 @@ def test_lint_managed_mode_snap_install_error(
     out, err = capsys.readouterr()
     assert not out
     assert f"could not install snap file {fake_snap_file.name!r}" in err
+    assert "Captured error:\nerror: cannot install snap file" in err
 
 
 def test_lint_managed_mode_assert(

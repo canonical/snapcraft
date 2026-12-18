@@ -196,8 +196,9 @@ class LintCommand(AppCommand):
                 with emit.pause():
                     instance.execute_run(command, check=True)
             except subprocess.CalledProcessError as error:
-                raise errors.SnapcraftError(
+                raise errors.SnapcraftCommandError.from_called_process_error(
                     f"failed to execute {shlex.join(command)!r} in instance",
+                    error,
                 ) from error
             finally:
                 providers.capture_logs_from_instance(instance)
@@ -301,8 +302,8 @@ class LintCommand(AppCommand):
         try:
             subprocess.run(install_command, capture_output=True, check=True)
         except subprocess.CalledProcessError as error:
-            raise errors.SnapcraftError(
-                f"could not install snap file {snap_file.name!r}"
+            raise errors.SnapcraftCommandError.from_called_process_error(
+                f"could not install snap file {snap_file.name!r}", error
             ) from error
 
         return Path("/snap") / snap_metadata.name / "current"

@@ -20,6 +20,7 @@ import subprocess
 import textwrap
 
 import pytest
+from craft_cli import CraftCommandError
 
 from snapcraft import errors
 
@@ -132,3 +133,61 @@ def test_snap_pack_error_no_stderr():
     assert error.details == "snapd did not report an error"
     assert error.resolution is None
     assert error.docs_url is None
+
+
+@pytest.mark.parametrize(
+    ("stderr", "expected_stderr"),
+    [
+        pytest.param("some error", "some error", id="str"),
+        pytest.param(b"some error", "some error", id="bytes"),
+        pytest.param(None, None, id="none"),
+    ],
+)
+def test_snapcraft_command_error_from_called_process_error(stderr, expected_stderr):
+    call_error = subprocess.CalledProcessError(
+        returncode=3, cmd=["snap", "pack"], stderr=stderr
+    )
+
+    error = errors.SnapcraftCommandError.from_called_process_error(
+        "Cannot pack snap", call_error, resolution="Try again."
+    )
+
+    assert isinstance(error, errors.SnapcraftError)
+    assert isinstance(error, CraftCommandError)
+    assert str(error) == "Cannot pack snap"
+    assert error.stderr == expected_stderr
+    assert (
+        error.details == "Command '['snap', 'pack']' returned non-zero exit status 3."
+    )
+    assert error.resolution == "Try again."
+
+
+def test_snapcraft_command_error_from_called_process_error_details():
+    call_error = subprocess.CalledProcessError(
+        returncode=1, cmd=["snap", "pack"], stderr="some error"
+    )
+
+    error = errors.SnapcraftCommandError.from_called_process_error(
+        "Cannot pack snap", call_error, details="Other details."
+    )
+
+    assert error.details == "Other details."
+    assert error.stderr == "some error"
+
+
+def test_snap_pack_error_keeps_stderr():
+    stderr = textwrap.dedent(
+        """\
+        2024/12/20 11:25:37.751700 container.go:411: in snap "my-snap-name": path "this" does not exist
+        error: referenced command not found in snap
+        """
+    )
+    error = errors.SnapPackError(
+        call_error=subprocess.CalledProcessError(
+            returncode=1, cmd=["snap", "pack"], stderr=stderr
+        )
+    )
+
+    assert isinstance(error, errors.SnapcraftCommandError)
+    assert error.stderr == stderr
+    assert error.details == "referenced command not found in snap"

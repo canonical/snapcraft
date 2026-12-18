@@ -17,6 +17,7 @@
 import argparse
 import re
 import shutil
+import subprocess
 import textwrap
 from datetime import datetime
 from pathlib import Path
@@ -1773,6 +1774,51 @@ def test_lifecycle_run_in_provider(
         base_configuration=mock_base_configuration,
         instance_name="test-instance-name",
         allow_unstable=False,
+    )
+
+
+def test_lifecycle_run_in_provider_execute_error(
+    mock_get_instance_name,
+    mock_instance,
+    mock_provider,
+    mocker,
+    snapcraft_yaml,
+    tmp_path,
+):
+    """Keep the stderr of a failed command run in the instance."""
+    mocker.patch("snapcraft.parts.lifecycle.providers.get_base_configuration")
+    mocker.patch("snapcraft.parts.lifecycle.providers.capture_logs_from_instance")
+    mocker.patch("snapcraft.parts.lifecycle.providers.ensure_provider_is_available")
+    mocker.patch("snapcraft.parts.lifecycle.providers.prepare_instance")
+    mocker.patch("snapcraft.models.project.Project.get_build_on")
+    mocker.patch("snapcraft.models.project.Project.get_build_for")
+    mock_instance.execute_run.side_effect = subprocess.CalledProcessError(
+        returncode=2, cmd=["snapcraft", "pack"], stderr="something failed"
+    )
+
+    project = Project.unmarshal(snapcraft_yaml(base="core22"))
+    with pytest.raises(errors.SnapcraftCommandError) as raised:
+        parts_lifecycle._run_in_provider(
+            project=project,
+            command_name="pack",
+            parsed_args=argparse.Namespace(
+                use_lxd=False,
+                debug=False,
+                bind_ssh=False,
+                http_proxy=None,
+                https_proxy=None,
+            ),
+        )
+
+    error = raised.value
+    assert str(error) == "Failed to execute pack in instance."
+    assert error.stderr == "something failed"
+    assert error.details == (
+        "Command '['snapcraft', 'pack']' returned non-zero exit status 2."
+    )
+    assert error.resolution == (
+        "Run the same command again with --debug to shell into "
+        "the environment if you wish to introspect this failure."
     )
 
 

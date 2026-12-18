@@ -434,15 +434,19 @@ class TestUnsquashSnap:
                 fake_process.any(),
                 str(fake_snap_file),
             ],
+            stderr=b"FATAL ERROR: Can't find a valid SQUASHFS superblock",
             returncode=1,
         )
 
-        with pytest.raises(errors.SnapcraftError) as raised:
+        with pytest.raises(errors.SnapcraftCommandError) as raised:
             with utils.unsquash_snap(fake_snap_file):
                 pass
 
         assert f"could not unsquash snap file {fake_snap_file.name!r}" in str(
             raised.value
+        )
+        assert raised.value.stderr == (
+            "FATAL ERROR: Can't find a valid SQUASHFS superblock"
         )
 
     def test_unsquash_snap_extra_args(self, fake_process, fake_snap_file):

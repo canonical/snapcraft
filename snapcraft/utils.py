@@ -393,8 +393,8 @@ def unsquash_snap(
         try:
             subprocess.run(extract_command, capture_output=True, check=True)
         except subprocess.CalledProcessError as error:
-            raise errors.SnapcraftError(
-                f"could not unsquash snap file {snap_file.name!r}"
+            raise errors.SnapcraftCommandError.from_called_process_error(
+                f"could not unsquash snap file {snap_file.name!r}", error
             ) from error
 
         yield Path(temp_dir)
