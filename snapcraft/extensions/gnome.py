@@ -239,6 +239,9 @@ class GNOME(GPUExtension):
                 "/usr/libexec/glycin-loaders": {
                     "bind": "$SNAP/gnome-platform/usr/libexec/glycin-loaders"
                 },
+                "/usr/bin/python3": {
+                    "symlink": "$SNAP/gnome-platform/usr/bin/python3"
+                },
             }
         return snippet
 
@@ -393,6 +396,21 @@ class GNOME(GPUExtension):
                     f"for snap in {' '.join(escaped_srcs)}; do\n"
                     '    cd "/snap/$snap/current" && find . -type f,l \\( -name "*.so.*" -o -name "*.so" \\) -exec rm -f "$CRAFT_PRIME/{}" \\;\n'
                     "done\n"
+                ),
+            }
+
+            parts["gnome/fix-python-paths"] = {
+                "after": [
+                    *self.yaml_data.get("parts", {}).keys(),
+                    "gnome/cleanup",
+                ],
+                "plugin": "nil",
+                "override-prime": (
+                    "set -eux\n"
+                    '(find "$CRAFT_PRIME" -type f -path "*/bin/*" -exec grep -IlZ "^#!/snap/gnome-core26-sdk/current/usr/bin/python3" {} + || true) '
+                    '| xargs -0 -r sed -i "1s|^#!/snap/gnome-core26-sdk/current/usr/bin/python3|#!/usr/bin/python3|"\n'
+                    '(find "$CRAFT_PRIME" -type f -path "*/bin/*" -exec grep -IlZ "^#!/usr/bin/env python3" {} + || true) '
+                    '| xargs -0 -r sed -i "1s|^#!/usr/bin/env python3|#!/usr/bin/python3|"\n'
                 ),
             }
 
