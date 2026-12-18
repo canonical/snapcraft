@@ -89,7 +89,7 @@ def _project_app(data: dict[str, Any]) -> App:
 def test_update_project_metadata(project_yaml_data, appstream_file, new_dir):
     project = Project.unmarshal(project_yaml_data({"adopt-info": "part"}))
     metadata = ExtractedMetadata(
-        common_id="common.id",
+        common_id="org.common.id",
         title="title",
         summary="summary",
         description="description",
@@ -109,8 +109,8 @@ def test_update_project_metadata(project_yaml_data, appstream_file, new_dir):
     # set up project apps
     project.apps = {
         "app1": _project_app({"command": "bin/app1"}),
-        "app2": _project_app({"command": "bin/app2", "common_id": "other.id"}),
-        "app3": _project_app({"command": "bin/app3", "common_id": "common.id"}),
+        "app2": _project_app({"command": "bin/app2", "common_id": "org.other.id"}),
+        "app3": _project_app({"command": "bin/app3", "common_id": "org.common.id"}),
     }
 
     prime_dir.mkdir()
@@ -404,7 +404,7 @@ def test_update_project_metadata_icon(
                 "apps": {
                     "foo": {
                         "command": "foo",
-                        "common-id": "test.id",
+                        "common-id": "org.test.id",
                         "desktop": "project/foo.desktop",
                     },
                 },
@@ -443,7 +443,7 @@ def test_update_project_metadata_icon(
                 "apps": {
                     "foo": {
                         "command": "foo",
-                        "common-id": "test.id",
+                        "common-id": "org.test.id",
                     },
                 },
             },
@@ -456,7 +456,7 @@ def test_update_project_metadata_icon(
                 "apps": {
                     "foo": {
                         "command": "foo",
-                        "common-id": "test.id",
+                        "common-id": "org.test.id",
                     },
                 },
             },
@@ -469,7 +469,7 @@ def test_update_project_metadata_icon(
                 "apps": {
                     "foo": {
                         "command": "foo",
-                        "common-id": "test.id",
+                        "common-id": "org.test.id",
                     },
                 },
             },
@@ -492,7 +492,7 @@ def test_update_project_metadata_desktop(
     )
     project = Project.unmarshal(yaml_data)
     metadata = ExtractedMetadata(
-        common_id="test.id", desktop_file_paths=["metadata/foo.desktop"]
+        common_id="org.test.id", desktop_file_paths=["metadata/foo.desktop"]
     )
 
     # create desktop file
@@ -528,14 +528,14 @@ def test_update_project_metadata_desktop_multiple(project_yaml_data, new_dir):
             "apps": {
                 "foo": {
                     "command": "foo",
-                    "common-id": "test.id",
+                    "common-id": "org.test.id",
                 },
             },
         }
     )
     project = Project.unmarshal(yaml_data)
     metadata = ExtractedMetadata(
-        common_id="test.id",
+        common_id="org.test.id",
         desktop_file_paths=["metadata/foo.desktop", "metadata/bar.desktop"],
     )
 
@@ -567,22 +567,22 @@ def test_update_project_metadata_multiple_apps(project_yaml_data, new_dir):
             "apps": {
                 "foo": {
                     "command": "foo",
-                    "common-id": "foo.id",
+                    "common-id": "org.foo.id",
                 },
                 "bar": {
                     "command": "bar",
-                    "common-id": "bar.id",
+                    "common-id": "org.bar.id",
                 },
             },
         }
     )
     project = Project.unmarshal(yaml_data)
     metadata1 = ExtractedMetadata(
-        common_id="foo.id",
+        common_id="org.foo.id",
         desktop_file_paths=["metadata/foo.desktop"],
     )
     metadata2 = ExtractedMetadata(
-        common_id="bar.id",
+        common_id="org.bar.id",
         desktop_file_paths=["metadata/bar.desktop"],
     )
 
@@ -616,7 +616,7 @@ def test_update_project_metadata_desktop_no_apps(project_yaml_data, new_dir):
     )
     project = Project.unmarshal(yaml_data)
     metadata = ExtractedMetadata(
-        common_id="test.id",
+        common_id="org.test.id",
         desktop_file_paths=["metadata/foo.desktop", "metadata/bar.desktop"],
     )
 

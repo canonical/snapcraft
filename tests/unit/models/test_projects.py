@@ -1229,11 +1229,46 @@ class TestAppValidation:
             with pytest.raises(pydantic.ValidationError, match=error):
                 Project.unmarshal(data)
 
-    def test_app_common_id(self, app_yaml_data):
-        data = app_yaml_data(common_id="test-common-id")
+    @pytest.mark.parametrize(
+        "common_id",
+        [
+            "org.test.app",
+            "org.gnome.Calculator.desktop",
+            "com.github.johnfactotum.Foliate",
+            "io.github.Qalculate.qalculate-qt",
+            "org._7_zip._7-zip",
+            "org.7zip.app",
+        ],
+    )
+    def test_app_valid_common_id(self, common_id, app_yaml_data):
+        data = app_yaml_data(common_id=common_id)
         project = Project.unmarshal(data)
         assert project.apps is not None
-        assert project.apps["app1"].common_id == "test-common-id"
+        assert project.apps["app1"].common_id == common_id
+
+    @pytest.mark.parametrize(
+        "common_id",
+        [
+            pytest.param("", id="empty"),
+            pytest.param("firefox", id="one-segment"),
+            pytest.param("gnome-system-monitor.desktop", id="two-segments"),
+            pytest.param("org..test", id="empty-segment"),
+            pytest.param("org.test.", id="trailing-period"),
+            pytest.param("_org.test.app", id="underscore-prefix"),
+            pytest.param("-org.test.app", id="hyphen-prefix"),
+            pytest.param(".org.test.app", id="period-prefix"),
+            pytest.param("org.7-zip.app", id="hyphen-in-domain"),
+            pytest.param("org.Test.app", id="uppercase-domain"),
+            pytest.param("org.test$.app", id="invalid-character"),
+            pytest.param("org.test app.x", id="space"),
+            pytest.param("org.tést.app", id="non-ascii"),
+        ],
+    )
+    def test_app_invalid_common_id(self, common_id, app_yaml_data):
+        data = app_yaml_data(common_id=common_id)
+        error = "apps.app1.common_id\n  Value error, invalid common-id"
+        with pytest.raises(pydantic.ValidationError, match=error):
+            Project.unmarshal(data)
 
     def test_app_completer(self, app_yaml_data):
         data = app_yaml_data(completer="test-completer")

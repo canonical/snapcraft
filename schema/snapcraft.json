@@ -27,6 +27,7 @@
         "common-id": {
           "anyOf": [
             {
+              "pattern": "^[a-z0-9][a-z0-9_]*\\.[a-z0-9_]+(\\.[A-Za-z0-9_]+)*\\.[A-Za-z0-9_-]+$",
               "type": "string"
             },
             {
@@ -34,8 +35,8 @@
             }
           ],
           "default": null,
-          "description": "The identifier to a desktop ID within an external appstream file.",
-          "examples": ["org.canonical.foo"],
+          "description": "The app's identifier in its AppStream metadata.",
+          "examples": ["org.canonical.foo", "org.kde.ghostwriter", "io.github.user.project"],
           "title": "Common-Id"
         },
         "bus-name": {
