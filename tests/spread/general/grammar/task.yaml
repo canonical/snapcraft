@@ -23,6 +23,9 @@ execute: |
     exit 1
   fi
 
+  # verify root-level `assumes` grammar was processed for amd64
+  cat "prime/meta/snap.yaml" | yq -e '.assumes | join(",") == "snapd2.70,snapd2.71"'
+
   # next, run `snapcraft prime` for arm64
   SNAPCRAFT_BUILD_FOR=arm64 snapcraft prime --destructive-mode
 
@@ -31,3 +34,6 @@ execute: |
     echo "Grammar was not processed as expected!"
     exit 1
   fi
+
+  # verify root-level `assumes` grammar was processed for arm64
+  cat "prime/meta/snap.yaml" | yq -e '.assumes | join(",") == "snapd2.70,snapd2.72"'

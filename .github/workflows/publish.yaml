@@ -41,7 +41,7 @@ jobs:
           fetch-depth: 0
 
       - if: steps.decisions.outputs.PUBLISH == 'true'
-        uses: canonical/craft-actions/snapcraft/pack@5d072661cd0e3a60ad1b79d6ba93db88344e2b5b # v1.1.0
+        uses: canonical/craft-actions/snapcraft/pack@e7516b4ca506445c62f75062dc688cc54640e6b4 # v1.1.1
         name: Build Snapcraft Snap
         id: build
         with:

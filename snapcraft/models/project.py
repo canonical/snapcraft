@@ -1207,6 +1207,21 @@ class ContentPlug(models.CraftBaseModel):
         return default_provider
 
 
+class SnapdInfo(models.CraftBaseModel):
+    """Snapcraft project snapd-info definition."""
+
+    ubuntu_core_tracks: dict[str, dict[str, str]] = pydantic.Field(
+        default_factory=dict,
+        description="The snapd track redirections for each Ubuntu Core version.",
+        examples=["{'18': {latest: '18', fips-updates: 18-fips}}"],
+    )
+    """The snapd track redirections for each Ubuntu Core version.
+
+    Each key is the version of an Ubuntu Core boot base, such as ``'18'``. Its value
+    maps a snapd track to the track that devices on that version follow instead.
+    """
+
+
 class Platform(models.Platform):
     """Snapcraft project platform definition."""
 
@@ -1541,6 +1556,18 @@ class Project(models.Project):
         default=None, description="The snap's type.", examples=["kernel"]
     )
 
+    snapd_info: SnapdInfo | None = pydantic.Field(
+        default=None,
+        description="Additional metadata for snapd snaps.",
+        examples=[
+            "{ubuntu-core-tracks: {'18': {latest: '18', fips-updates: 18-fips}}}"
+        ],
+    )
+    """Additional metadata for snapd snaps.
+
+    This key can only be set when ``type`` is ``snapd``.
+    """
+
     icon: str | None = pydantic.Field(
         default=None,
         description="The path to the snap's icon.",
@@ -1721,6 +1748,8 @@ class Project(models.Project):
     - ``snap-env`` for declaring runtime environment variables in the project file.
     - ``command-chain`` for chaining commands in apps and hooks in the project file.
     - ``kernel-assets`` for kernel assets declared in a gadget snap project file.
+
+    This key accepts advanced grammar.
     """
 
     hooks: dict[str, Hook] | None = pydantic.Field(
@@ -2100,6 +2129,16 @@ class Project(models.Project):
         """If build_base is devel, then grade must be devel."""
         if self.build_base == "devel" and self.grade == "stable":
             raise ValueError("grade must be 'devel' when build-base is 'devel'")
+        return self
+
+    @pydantic.model_validator(mode="after")
+    def _validate_snapd_info(self) -> Self:
+        """Validate that snapd-info is only used by snapd snaps."""
+        if "snapd_info" in self.model_fields_set:
+            if self.type != ProjectType.SNAPD:
+                raise ValueError("'snapd-info' is only allowed for snapd snaps.")
+            if self.snapd_info is None:
+                raise ValueError("'snapd-info' cannot be null.")
         return self
 
     @pydantic.field_validator("epoch")

@@ -30,7 +30,7 @@ from typing_extensions import override
 
 from snapcraft.extensions import apply_extensions
 from snapcraft.models.project import ComponentProject, Platform, apply_root_packages
-from snapcraft.parts import set_global_environment
+from snapcraft.parts import grammar, set_global_environment
 from snapcraft.parts.yaml_utils import (
     create_project_vars,
     extract_parse_info,
@@ -64,6 +64,12 @@ class Project(ProjectService):
         platform: str,
     ) -> None:
         apply_extensions(project, arch=build_on, target_arch=build_for)
+        # process grammar after extensions, which may append to 'assumes'
+        if assumes := project.get("assumes"):
+            craft_cli.emit.debug("Processing grammar for 'assumes'.")
+            project["assumes"] = grammar.process_assumes(
+                assumes=assumes, arch=build_on, target_arch=build_for
+            )
         # craft-parts doesn't allow `parse-info` in parts
         extract_parse_info(project)
         apply_root_packages(project)

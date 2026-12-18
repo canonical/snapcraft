@@ -25,4 +25,12 @@ if __name__ == "__main__":
 
     from snapcraft.models.project import SnapcraftProject
 
-    print(json.dumps(pydantic.TypeAdapter(SnapcraftProject).json_schema(), indent="  "))
+    schema = pydantic.TypeAdapter(SnapcraftProject).json_schema()
+
+    # The root-level 'assumes' key supports advanced grammar, so its entries
+    # can be grammar clauses instead of plain strings.
+    for project in schema["$defs"].values():
+        if assumes := project.get("properties", {}).get("assumes"):
+            assumes["items"] = {}
+
+    print(json.dumps(schema, indent="  "))
