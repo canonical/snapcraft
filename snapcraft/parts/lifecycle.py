@@ -24,6 +24,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
+if TYPE_CHECKING:
+    from snapcraft.services.extension import ExtensionService
+
 import craft_parts
 from craft_cli import emit
 from craft_parts import Features, ProjectInfo, Step, StepInfo, callbacks
@@ -50,6 +53,20 @@ if TYPE_CHECKING:
 _EXPERIMENTAL_PLUGINS = ["kernel", "initrd"]
 
 
+def _get_extension_service() -> "ExtensionService":
+    """Build a standalone extension service for the core22 code path.
+
+    The core22 code path runs outside craft-application, so there is no
+    running application to get the service from.
+    """
+    from snapcraft.application import APP_METADATA  # noqa: PLC0415
+    from snapcraft.services.extension import (  # noqa: PLC0415
+        ExtensionService,
+    )
+
+    return ExtensionService(APP_METADATA, services=None)  # ty: ignore[invalid-argument-type]
+
+
 def run(command_name: str, parsed_args: "argparse.Namespace") -> None:
     """Run the parts lifecycle.
 
@@ -60,6 +77,7 @@ def run(command_name: str, parsed_args: "argparse.Namespace") -> None:
 
     snap_project = yaml_utils.get_snap_project()
     yaml_data = yaml_utils.process_yaml(snap_project.project_file)
+    extension_service = _get_extension_service()
     start_time = datetime.now()
 
     if yaml_data.get("ua-services"):
@@ -88,7 +106,12 @@ def run(command_name: str, parsed_args: "argparse.Namespace") -> None:
 
     for build_on, build_for in build_plan:
         emit.verbose(f"Running on {build_on} for {build_for}")
-        yaml_data_for_arch = yaml_utils.apply_yaml(yaml_data, build_on, build_for)
+        yaml_data_for_arch = yaml_utils.apply_yaml(
+            yaml_data,
+            build_on,
+            build_for,
+            extension_service=extension_service,
+        )
         parse_info = yaml_utils.extract_parse_info(yaml_data_for_arch)
         _expand_environment(
             yaml_data_for_arch,

@@ -28,7 +28,6 @@ from craft_application.util import is_managed_mode
 from pydantic import TypeAdapter, ValidationError
 from typing_extensions import override
 
-from snapcraft.extensions import apply_extensions
 from snapcraft.models.project import ComponentProject, Platform, apply_root_packages
 from snapcraft.parts import grammar, set_global_environment
 from snapcraft.parts.yaml_utils import (
@@ -44,26 +43,37 @@ if TYPE_CHECKING:
 
     import craft_parts
 
+    from snapcraft.services import ExtensionService
+
 
 class Project(ProjectService):
     """Snapcraft-specific project service."""
 
     __project_file_path: pathlib.Path | None = None
 
+    # Set by the lint command to render the project from a snap file's
+    # snapcraft.yaml instead of the one in the project directory.
+    _snapcraft_yaml_file: pathlib.Path | None = None
+
     # Used to only issue key warnings once.
     _ua_service_warning: bool = False
     _license_spdx_warning: bool = False
 
-    @staticmethod
     @override
     def _app_preprocess_project(
+        self,
         project: dict[str, Any],
         *,
         build_on: str,
         build_for: str,
         platform: str,
     ) -> None:
-        apply_extensions(project, arch=build_on, target_arch=build_for)
+        extension_service = cast("ExtensionService", self._services.get("extension"))
+        extension_service.apply_extensions(
+            project,
+            project_root=self.resolve_project_file_path().parent,
+            platform=platform,
+        )
         # process grammar after extensions, which may append to 'assumes'
         if assumes := project.get("assumes"):
             craft_cli.emit.debug("Processing grammar for 'assumes'.")
@@ -130,6 +140,9 @@ class Project(ProjectService):
     @override
     def resolve_project_file_path(self) -> pathlib.Path:
         """Overridden to handle all locations for a snapcraft.yaml (craft-application#583)"""
+        if self._snapcraft_yaml_file is not None:
+            return self._snapcraft_yaml_file
+
         if self.__project_file_path:
             return self.__project_file_path
 

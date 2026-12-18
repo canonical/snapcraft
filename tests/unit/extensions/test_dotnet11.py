@@ -34,8 +34,6 @@ _VERSIONED_PLUGIN_NAME = "dotnet11"
 def dotnet_extension():
     return Dotnet11Extension(
         yaml_data={"name": "test", "base": "core24", "parts": {}},
-        arch="amd64",
-        target_arch="amd64",
     )
 
 

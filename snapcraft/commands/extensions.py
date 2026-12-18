@@ -23,11 +23,12 @@ from typing import TYPE_CHECKING, cast
 
 import tabulate
 from craft_application.commands import AppCommand
+from craft_application.services import ExtensionService
 from craft_cli import emit
 from pydantic import BaseModel
 from typing_extensions import override
 
-from snapcraft import errors, extensions, models
+from snapcraft import errors, models
 
 if TYPE_CHECKING:
     import argparse
@@ -62,8 +63,8 @@ class ExtensionsCommand(AppCommand):
     def run(self, parsed_args: argparse.Namespace) -> None:
         extension_presentation: dict[str, ExtensionModel] = {}
 
-        for extension_name in extensions.registry.get_extension_names():
-            extension_class = extensions.registry.get_extension_class(extension_name)
+        for extension_name in ExtensionService.get_extension_names():
+            extension_class = ExtensionService.get_extension_class(extension_name)
             extension_bases = list(extension_class.get_supported_bases())
             extension_presentation[extension_name] = ExtensionModel(
                 name=extension_name, bases=extension_bases

@@ -26,16 +26,12 @@ from snapcraft.extensions.extension import get_extensions_data_dir
 
 @pytest.fixture
 def kde_neon_extension():
-    return kde_neon.KDENeon(
-        yaml_data={"base": "core22", "parts": {}}, arch="amd64", target_arch="amd64"
-    )
+    return kde_neon.KDENeon(yaml_data={"base": "core22", "parts": {}})
 
 
 @pytest.fixture
 def kde_neon_extension_core24():
-    return kde_neon.KDENeon(
-        yaml_data={"base": "core24", "parts": {}}, arch="amd64", target_arch="amd64"
-    )
+    return kde_neon.KDENeon(yaml_data={"base": "core24", "parts": {}})
 
 
 @pytest.fixture
@@ -45,8 +41,6 @@ def kde_neon_extension_with_build_snap():
             "base": "core22",
             "parts": {"part1": {"build-snaps": ["kf5-core22-sdk/latest/stable"]}},
         },
-        arch="amd64",
-        target_arch="amd64",
     )
 
 
@@ -64,8 +58,6 @@ def kde_neon_extension_with_build_snap_core24():
                 }
             },
         },
-        arch="amd64",
-        target_arch="amd64",
     )
 
 
@@ -83,8 +75,6 @@ def kde_neon_extension_with_default_build_snap_from_latest_edge():
                 }
             },
         },
-        arch="amd64",
-        target_arch="amd64",
     )
 
 
@@ -102,8 +92,6 @@ def kde_neon_extension_with_default_build_snap_from_latest_edge_core24():
                 }
             },
         },
-        arch="amd64",
-        target_arch="amd64",
     )
 
 

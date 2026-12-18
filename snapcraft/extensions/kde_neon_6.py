@@ -285,7 +285,9 @@ class KDENeon6(GPUExtension):
         return snippet
 
     @override
-    def get_part_snippet(self, *, plugin_name: str) -> dict[str, Any]:
+    def get_part_snippet(
+        self, *, part_name: str = "", plugin_name: str | None = None
+    ) -> dict[str, Any]:
         qt6_sdk_snap = self.kde_snaps.qt6_sdk_snap
         kf6_sdk_snap = self.kde_snaps.kf6_sdk_snap
         mesa_snap = {

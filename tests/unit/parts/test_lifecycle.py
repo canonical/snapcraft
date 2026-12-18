@@ -137,7 +137,9 @@ def test_config_loading_error(new_dir, mocker, snapcraft_yaml):
 
 
 @pytest.mark.parametrize("filename", _SNAPCRAFT_YAML_FILENAMES)
-def test_snapcraft_yaml_load(new_dir, snapcraft_yaml, filename, mocker):
+def test_snapcraft_yaml_load(
+    extension_service, new_dir, snapcraft_yaml, filename, mocker
+):
     """Snapcraft.yaml should be parsed as a valid yaml file."""
     yaml_data = snapcraft_yaml(base="core22", filename=filename)
     run_command_mock = mocker.patch("snapcraft.parts.lifecycle._run_command")
@@ -159,7 +161,9 @@ def test_snapcraft_yaml_load(new_dir, snapcraft_yaml, filename, mocker):
     )
 
     arch = DebianArchitecture.from_host().value
-    applied_yaml = yaml_utils.apply_yaml(yaml_data, arch, arch)
+    applied_yaml = yaml_utils.apply_yaml(
+        yaml_data, arch, arch, extension_service=extension_service
+    )
     project = Project.unmarshal(applied_yaml)
 
     if filename == "build-aux/snap/snapcraft.yaml":
@@ -192,7 +196,7 @@ def test_snapcraft_yaml_load(new_dir, snapcraft_yaml, filename, mocker):
 
 @pytest.mark.usefixtures("enable_partitions_feature")
 def test_lifecycle_run_with_components(
-    new_dir, snapcraft_yaml, mocker, stub_component_data
+    extension_service, new_dir, snapcraft_yaml, mocker, stub_component_data
 ):
     """Use partitions when components are defined."""
     yaml_data = snapcraft_yaml(base="core22", components=stub_component_data)
@@ -213,7 +217,9 @@ def test_lifecycle_run_with_components(
     )
 
     arch = DebianArchitecture.from_host().value
-    applied_yaml = yaml_utils.apply_yaml(yaml_data, arch, arch)
+    applied_yaml = yaml_utils.apply_yaml(
+        yaml_data, arch, arch, extension_service=extension_service
+    )
     project = Project.unmarshal(applied_yaml)
 
     assert mock_run_command.mock_calls == [
@@ -244,7 +250,9 @@ def test_lifecycle_run_with_components(
     assert Features().enable_partitions is True
 
 
-def test_lifecycle_run_no_components(new_dir, snapcraft_yaml, mocker):
+def test_lifecycle_run_no_components(
+    extension_service, new_dir, snapcraft_yaml, mocker
+):
     """Do not use partitions when components are not defined."""
     yaml_data = snapcraft_yaml(base="core22")
 
@@ -264,7 +272,9 @@ def test_lifecycle_run_no_components(new_dir, snapcraft_yaml, mocker):
     )
 
     arch = DebianArchitecture.from_host().value
-    applied_yaml = yaml_utils.apply_yaml(yaml_data, arch, arch)
+    applied_yaml = yaml_utils.apply_yaml(
+        yaml_data, arch, arch, extension_service=extension_service
+    )
     project = Project.unmarshal(applied_yaml)
 
     assert mock_run_command.mock_calls == [

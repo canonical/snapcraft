@@ -25,9 +25,7 @@ from snapcraft.extensions import env_injector
 
 @pytest.fixture
 def envinjector_extension():
-    return env_injector.EnvInjector(
-        yaml_data={"base": "core24", "parts": {}}, arch="amd64", target_arch="amd64"
-    )
+    return env_injector.EnvInjector(yaml_data={"base": "core24", "parts": {}})
 
 
 #########################
@@ -82,10 +80,7 @@ class TestGetPartSnippet:
     def assert_get_part_snippet(envinjector_extension):
         assert envinjector_extension.get_part_snippet(plugin_name="nil") == {}
 
-    @pytest.mark.parametrize(
-        "unsupported_arch", ["armhf", "riscv64", "ppc64el", "s390x"]
-    )
-    def test_get_parts_snippet(self, envinjector_extension, unsupported_arch):
+    def test_get_parts_snippet(self, envinjector_extension):
         toolchain = "x86_64-unknown-linux-gnu"
         assert envinjector_extension.get_parts_snippet() == {
             "env-injector/env-injector": {
@@ -105,8 +100,19 @@ class TestGetPartSnippet:
             }
         }
 
-        envinjector_extension.arch = unsupported_arch
+    @pytest.mark.parametrize(
+        "unsupported_arch", ["armhf", "riscv64", "ppc64el", "s390x"]
+    )
+    def test_get_parts_snippet_unsupported_arch(self, unsupported_arch):
+        extension = env_injector.EnvInjector(
+            yaml_data={
+                "base": "core24",
+                "parts": {},
+                "platforms": {unsupported_arch: {}},
+            },
+            platform=unsupported_arch,
+        )
         with pytest.raises(
             ValueError, match="Unsupported architecture for env-injector extension"
         ):
-            envinjector_extension.get_parts_snippet()
+            extension.get_parts_snippet()

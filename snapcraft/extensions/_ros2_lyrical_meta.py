@@ -90,7 +90,9 @@ class ROS2LyricalMetaBase(ROS2LyricalExtension):
         return app_snippet
 
     @override
-    def get_part_snippet(self, *, plugin_name: str) -> dict[str, Any]:
+    def get_part_snippet(
+        self, *, part_name: str = "", plugin_name: str | None = None
+    ) -> dict[str, Any]:
         part_snippet = super().get_part_snippet(plugin_name=plugin_name)
 
         # These are colcon-plugin specific entries

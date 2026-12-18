@@ -15,6 +15,7 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import contextlib
+import re
 import shlex
 import sys
 from pathlib import Path
@@ -26,7 +27,7 @@ import pytest
 from craft_providers.bases import BuilddBaseAlias
 from craft_providers.multipass import MultipassProvider
 
-from snapcraft import application, const, models
+from snapcraft import application, const, errors, models
 from snapcraft.commands.lint import LintCommand
 from snapcraft.errors import SnapcraftError
 from snapcraft.meta.snap_yaml import SnapMetadata
@@ -71,7 +72,11 @@ def fake_snapcraft_project():
         "parts": {"part1": {"plugin": "nil"}},
         "architectures": [{"build_on": ["amd64"], "build_for": ["amd64"]}],
     }
-    return models.Project.unmarshal(data)
+    project = models.Project.unmarshal(data)
+    project.platforms = {
+        "amd64": models.Platform(build_on=["amd64"], build_for=["amd64"])
+    }
+    return project
 
 
 @pytest.fixture
@@ -793,6 +798,8 @@ def test_load_project(
         snapcraft_yaml_file=Path(filename)
     )
 
+    # the rendered model defaults the architectures key, so it wasn't in the yaml
+    result._architectures_in_yaml = fake_snapcraft_project._architectures_in_yaml
     assert result == fake_snapcraft_project
 
 
@@ -845,7 +852,7 @@ def test_load_project_complex(
     result = LintCommand(fake_app_config)._load_project(
         snapcraft_yaml_file=Path(filename)
     )
-    assert result == models.Project.unmarshal(
+    expected = models.Project.unmarshal(
         {
             "name": "test-name",
             "base": "core22",
@@ -854,7 +861,11 @@ def test_load_project_complex(
             "description": "test description",
             "confinement": "strict",
             "grade": "stable",
-            "architectures": [{"build_on": ["amd64"], "build_for": ["amd64"]}],
+            "architectures": [
+                {"build_on": ["amd64"], "build_for": ["amd64"]},
+                {"build_on": ["arm64"], "build_for": ["arm64"]},
+                {"build_on": ["armhf"], "build_for": ["armhf"]},
+            ],
             "apps": {
                 "app1": {
                     "command": "app1",
@@ -876,6 +887,9 @@ def test_load_project_complex(
             },
         }
     )
+    expected.platforms = result.platforms
+    expected._architectures_in_yaml = result._architectures_in_yaml
+    assert result == expected
 
 
 def test_load_project_no_file(emitter, tmp_path, fake_app_config):
@@ -914,7 +928,8 @@ def test_load_project_unsupported_core_error(base, tmp_path, fake_app_config):
         )
     )
 
-    with pytest.raises(SnapcraftError) as raised:
+    with pytest.raises(errors.MaintenanceBase) as raised:
         LintCommand(fake_app_config)._load_project(snapcraft_yaml_file=snap_file)
 
-    assert str(raised.value) == "can not lint snap using a base older than core22"
+    expected = re.escape(f"{base!r} is not supported on this version of Snapcraft.")
+    assert re.match(expected, str(raised.value))

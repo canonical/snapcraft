@@ -27,16 +27,12 @@ from snapcraft.extensions.extension import get_extensions_data_dir
 
 @pytest.fixture
 def kde_neon_6_extension():
-    return kde_neon_6.KDENeon6(
-        yaml_data={"base": "core22", "parts": {}}, arch="amd64", target_arch="amd64"
-    )
+    return kde_neon_6.KDENeon6(yaml_data={"base": "core22", "parts": {}})
 
 
 @pytest.fixture
 def kde_neon_6_extension_core24():
-    return kde_neon_6.KDENeon6(
-        yaml_data={"base": "core24", "parts": {}}, arch="amd64", target_arch="amd64"
-    )
+    return kde_neon_6.KDENeon6(yaml_data={"base": "core24", "parts": {}})
 
 
 @pytest.fixture
@@ -53,8 +49,6 @@ def kde_neon_6_extension_with_build_snap():
                 }
             },
         },
-        arch="amd64",
-        target_arch="amd64",
     )
 
 
@@ -72,8 +66,6 @@ def kde_neon_6_extension_with_build_snap_core24():
                 }
             },
         },
-        arch="amd64",
-        target_arch="amd64",
     )
 
 
@@ -91,8 +83,6 @@ def kde_neon_6_extension_with_default_build_snap_from_latest_edge():
                 }
             },
         },
-        arch="amd64",
-        target_arch="amd64",
     )
 
 
@@ -110,8 +100,6 @@ def kde_neon_6_extension_with_default_build_snap_from_latest_edge_core24():
                 }
             },
         },
-        arch="amd64",
-        target_arch="amd64",
     )
 
 
@@ -761,9 +749,7 @@ def test_get_parts_snippet_with_external_sdk_different_channel(
 
 @pytest.fixture
 def kde_neon_6_extension_core26():
-    return kde_neon_6.KDENeon6(
-        yaml_data={"base": "core26", "parts": {}}, arch="amd64", target_arch="amd64"
-    )
+    return kde_neon_6.KDENeon6(yaml_data={"base": "core26", "parts": {}})
 
 
 @pytest.fixture
@@ -780,8 +766,6 @@ def kde_neon_6_extension_with_build_snap_core26():
                 }
             },
         },
-        arch="amd64",
-        target_arch="amd64",
     )
 
 
@@ -933,8 +917,6 @@ def test_core26_runtime_channel_follows_kf6_sdk_channel(channel):
                 }
             },
         },
-        arch="amd64",
-        target_arch="amd64",
     )
 
     sdk_part = extension.get_parts_snippet()["kde-neon-6/sdk"]
@@ -955,8 +937,6 @@ def test_core26_runtime_channel_can_be_overridden_independently():
                 }
             },
         },
-        arch="amd64",
-        target_arch="amd64",
     )
 
     sdk_part = extension.get_parts_snippet()["kde-neon-6/sdk"]
@@ -978,8 +958,6 @@ def kde_neon_6_extension_with_pyside_core26():
                 }
             },
         },
-        arch="amd64",
-        target_arch="amd64",
     )
 
 
@@ -1038,8 +1016,6 @@ def test_get_parts_snippet_with_qt_sdk_only_core26():
                 }
             },
         },
-        arch="amd64",
-        target_arch="amd64",
     )
 
     parts = extension.get_parts_snippet()
@@ -1061,8 +1037,6 @@ def test_get_parts_snippet_with_kf6_sdk_only_core26():
                 }
             },
         },
-        arch="amd64",
-        target_arch="amd64",
     )
 
     parts = extension.get_parts_snippet()

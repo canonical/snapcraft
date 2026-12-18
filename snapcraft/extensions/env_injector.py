@@ -83,12 +83,14 @@ class EnvInjector(Extension):
         }
 
     @override
-    def get_part_snippet(self, *, plugin_name: str) -> dict[str, Any]:
+    def get_part_snippet(
+        self, *, part_name: str = "", plugin_name: str | None = None
+    ) -> dict[str, Any]:
         return {}
 
     @override
     def get_parts_snippet(self) -> dict[str, Any]:
-        toolchain = self.get_toolchain(self.arch)
+        toolchain = self.get_toolchain(self.arch or "")
         if toolchain is None:
             raise ValueError(
                 f"Unsupported architecture for env-injector extension: {self.arch}"

@@ -22,9 +22,10 @@ import shlex
 import subprocess
 import textwrap
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 from craft_application.commands import AppCommand
+from craft_application.util import safe_yaml_load
 from craft_cli import emit
 from craft_cli.errors import ArgumentParsingError
 from craft_platforms import DebianArchitecture
@@ -32,14 +33,17 @@ from craft_providers.multipass import MultipassProvider
 from craft_providers.util import snap_cmd
 from typing_extensions import override
 
-from snapcraft import errors, linters, models, providers
+from snapcraft import const, errors, linters, models, providers
 from snapcraft.meta import snap_yaml
-from snapcraft.parts.yaml_utils import apply_yaml, extract_parse_info, process_yaml
+from snapcraft.parts.yaml_utils import get_base_from_yaml
 from snapcraft.utils import (
     get_managed_environment_home_path,
     is_managed_mode,
     unsquash_snap,
 )
+
+if TYPE_CHECKING:
+    from snapcraft import services
 
 
 class LintCommand(AppCommand):
@@ -235,21 +239,32 @@ class LintCommand(AppCommand):
             emit.debug(f"Could not find {snapcraft_yaml_file.name!r}.")
             return None
 
-        try:
-            # process_yaml will not parse core, core18, and core20 snaps
-            yaml_data = process_yaml(snapcraft_yaml_file)
-        except errors.MaintenanceBase as error:
-            raise errors.SnapcraftError(
-                "can not lint snap using a base older than core22"
-            ) from error
+        # process_yaml will not parse core, core18, and core20 snaps
+        with snapcraft_yaml_file.open() as yaml_file:
+            base = get_base_from_yaml(safe_yaml_load(yaml_file))
+        if base is None:
+            raise errors.MissingBase()
+        if base in const.ESM_BASES:
+            raise errors.MaintenanceBase(base)
 
-        # process yaml before unmarshalling the data
+        # Render the project from the file lint loaded, instead of the one in
+        # the project directory, by pointing the project service at it.
         arch = str(DebianArchitecture.from_host())
-        yaml_data_for_arch = apply_yaml(yaml_data, arch, arch)
-        # discard parse-info - it is not needed
-        extract_parse_info(yaml_data_for_arch)
-        project = models.Project.unmarshal(yaml_data_for_arch)
-        return project
+        project_service = cast("services.Project", self._services.get("project"))
+        project_service._snapcraft_yaml_file = snapcraft_yaml_file
+        try:
+            # render_for builds the model from ProjectClass, Snapcraft's Project.
+            project = cast(
+                "models.Project",
+                project_service.render_for(
+                    build_on=arch,
+                    build_for=arch,
+                    platform=arch,
+                ),
+            )
+            return project
+        finally:
+            project_service._snapcraft_yaml_file = None
 
     def _install_snap(
         self,

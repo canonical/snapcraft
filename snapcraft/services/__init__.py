@@ -18,6 +18,7 @@
 
 from .assertions import Assertion
 from .buildplan import BuildPlan
+from .extension import ExtensionService
 from .init import Init
 from .lifecycle import Lifecycle
 from .package import Package
@@ -35,6 +36,7 @@ __all__ = [
     "Assertion",
     "BuildPlan",
     "ConfdbSchemas",
+    "ExtensionService",
     "Init",
     "Lifecycle",
     "Package",

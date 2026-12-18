@@ -20,6 +20,7 @@ import os
 import subprocess
 from pathlib import Path
 
+import craft_application.errors
 from craft_cli import CraftError
 
 from . import const
@@ -53,8 +54,9 @@ class ProjectValidationError(SnapcraftError):
     """Error validating snapcraft.yaml."""
 
 
-class ExtensionError(SnapcraftError):
-    """Error during parts processing."""
+# Extensions raise craft-application's ExtensionError, from the shared
+# extension mechanism.
+ExtensionError = craft_application.errors.ExtensionError
 
 
 class LegacyCredentialsParseError(SnapcraftError):

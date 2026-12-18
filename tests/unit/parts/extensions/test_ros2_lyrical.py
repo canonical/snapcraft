@@ -15,8 +15,8 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import pytest
+from craft_application.services import ExtensionService
 
-import snapcraft.extensions.registry as reg
 from snapcraft import errors
 from snapcraft.extensions.extension import get_extensions_data_dir
 from snapcraft.extensions.ros2_lyrical import ROS2LyricalExtension
@@ -26,12 +26,8 @@ _EXTENSION_NAME = "ros2-lyrical"
 
 @pytest.fixture
 def setup_method_fixture():
-    def _setup_method_fixture(yaml_data=None, arch=None, target_arch=None):
-        return ROS2LyricalExtension(
-            yaml_data=yaml_data or {},
-            arch=arch or "amd64",
-            target_arch=target_arch or "amd64",
-        )
+    def _setup_method_fixture(yaml_data=None):
+        return ROS2LyricalExtension(yaml_data=yaml_data or {})
 
     yield _setup_method_fixture
 
@@ -40,10 +36,10 @@ class TestExtensionROS2LyricalExtension:
     """ROS 2 Lyrical extension tests."""
 
     def test_is_registered(self):
-        assert _EXTENSION_NAME in reg.get_extension_names()
+        assert _EXTENSION_NAME in ExtensionService.get_extension_names()
 
         try:
-            reg.get_extension_class(_EXTENSION_NAME)
+            ExtensionService.get_extension_class(_EXTENSION_NAME)
         except errors.ExtensionError as exc:
             raise AssertionError(f"Couldn't get extension '{_EXTENSION_NAME}': {exc}")
 

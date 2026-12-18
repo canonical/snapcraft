@@ -25,16 +25,10 @@ import craft_application.errors
 from craft_application.commands import AppCommand
 from craft_cli import emit
 from craft_parts.plugins import get_registered_plugins
-from craft_platforms import DebianArchitecture
 from typing_extensions import override
 
-from snapcraft import const, errors, models
-from snapcraft.parts.yaml_utils import (
-    apply_yaml,
-    extract_parse_info,
-    get_snap_project,
-    process_yaml,
-)
+from snapcraft import const, errors
+from snapcraft.parts.yaml_utils import get_base_from_yaml
 
 if TYPE_CHECKING:
     import argparse
@@ -71,18 +65,12 @@ class PluginsCommand(AppCommand):
 
         if base is None:
             try:
-                snap_project = get_snap_project()
-                yaml_data = process_yaml(snap_project.project_file)
-
-                # process yaml before unmarshalling the data
-                arch = str(DebianArchitecture.from_host())
-                yaml_data_for_arch = apply_yaml(yaml_data, arch, arch)
-                # discard parse-info as it is not part of Project which we use to
-                # determine the base
-                extract_parse_info(yaml_data_for_arch)
-
-                project = models.Project.unmarshal(yaml_data_for_arch)
-                base = project.get_effective_base()
+                raw_project = self._services.get("project").get_raw()
+                base = get_base_from_yaml(raw_project)
+                if base is None:
+                    raise errors.MissingBase()
+                if base in const.ESM_BASES:
+                    raise errors.MaintenanceBase(base)
                 message = (
                     f"Displaying plugins available to the current base {base!r} project"
                 )
