@@ -239,6 +239,9 @@ class GNOME(GPUExtension):
                 "/usr/libexec/glycin-loaders": {
                     "bind": "$SNAP/gnome-platform/usr/libexec/glycin-loaders"
                 },
+                "/usr/bin/python3": {
+                    "symlink": "$SNAP/gnome-platform/usr/bin/python3"
+                },
             }
         return snippet
 
@@ -405,9 +408,9 @@ class GNOME(GPUExtension):
                 "override-prime": (
                     "set -eux\n"
                     '(find "$CRAFT_PRIME" -type f -path "*/bin/*" -exec grep -IlZ "^#!/snap/gnome-core26-sdk/current/usr/bin/python3" {} + || true) '
-                    '| xargs -0 -r sed -i "1s|^#!/snap/gnome-core26-sdk/current/usr/bin/python3|#!/usr/bin/env python3|"\n'
-                    '(find "$CRAFT_PRIME" -type f -path "*/bin/*" -exec grep -IlZ "^#!/usr/bin/python3" {} + || true) '
-                    '| xargs -0 -r sed -i "1s|^#!/usr/bin/python3|#!/usr/bin/env python3|"\n'
+                    '| xargs -0 -r sed -i "1s|^#!/snap/gnome-core26-sdk/current/usr/bin/python3|#!/usr/bin/python3|"\n'
+                    '(find "$CRAFT_PRIME" -type f -path "*/bin/*" -exec grep -IlZ "^#!/usr/bin/env python3" {} + || true) '
+                    '| xargs -0 -r sed -i "1s|^#!/usr/bin/env python3|#!/usr/bin/python3|"\n'
                 ),
             }
 

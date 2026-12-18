@@ -281,6 +281,9 @@ class KDENeon6(GPUExtension):
             snippet["layout"]["/usr/libexec/glycin-loaders"] = {
                 "bind": "$SNAP/kf6/usr/libexec/glycin-loaders"
             }
+            snippet["layout"]["/usr/bin/python3"] = {
+                "symlink": "$SNAP/kf6/usr/bin/python3"
+            }
 
         return snippet
 
@@ -584,9 +587,9 @@ class KDENeon6(GPUExtension):
                 "override-prime": (
                     "set -eux\n"
                     '(find "$CRAFT_PRIME" -type f -path "*/bin/*" -exec grep -IlZ "^#!/snap/\\(kde-qt6-core26-sdk\\|kf6-core26-sdk\\|kde-pyside6-core26-sdk\\)/current/usr/bin/python3" {} + || true) '
-                    '| xargs -0 -r sed -i "1s|^#!/snap/\\(kde-qt6-core26-sdk\\|kf6-core26-sdk\\|kde-pyside6-core26-sdk\\)/current/usr/bin/python3|#!/usr/bin/env python3|"\n'
-                    '(find "$CRAFT_PRIME" -type f -path "*/bin/*" -exec grep -IlZ "^#!/usr/bin/python3" {} + || true) '
-                    '| xargs -0 -r sed -i "1s|^#!/usr/bin/python3|#!/usr/bin/env python3|"\n'
+                    '| xargs -0 -r sed -i "1s|^#!/snap/\\(kde-qt6-core26-sdk\\|kf6-core26-sdk\\|kde-pyside6-core26-sdk\\)/current/usr/bin/python3|#!/usr/bin/python3|"\n'
+                    '(find "$CRAFT_PRIME" -type f -path "*/bin/*" -exec grep -IlZ "^#!/usr/bin/env python3" {} + || true) '
+                    '| xargs -0 -r sed -i "1s|^#!/usr/bin/env python3|#!/usr/bin/python3|"\n'
                 ),
             }
 
