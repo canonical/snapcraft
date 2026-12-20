@@ -86,7 +86,14 @@ def mock_elf_files(mocker):
         pytest.param(
             [("usr/lib/x86_64-linux-gnu/dri/i965_dri.so", None)], 1, id="i965-dri"
         ),
+        pytest.param([("usr/lib/x86_64-linux-gnu/libva.so.2", None)], 1, id="libva"),
+        pytest.param(
+            [("usr/lib/x86_64-linux-gnu/libva-drm.so.2", None)], 1, id="libva-drm"
+        ),
         # Libraries that are NOT detected on core22
+        pytest.param(
+            [("usr/lib/ncbi-blast+/libvalid.so", None)], 0, id="libvalid-not-gpu"
+        ),
         pytest.param(
             [("lib/x86_64-linux-gnu/libGLESv1_CM.so.1", "libGLESv1_CM.so.1")],
             0,
@@ -208,7 +215,37 @@ def test_gpu_linter_core22(mocker, new_dir, mock_elf_files, files, expected_coun
             [("usr/lib/x86_64-linux-gnu/libva-drm.so.2", None)], 1, id="libva-drm"
         ),
         pytest.param(
+            [("usr/lib/x86_64-linux-gnu/libva-x11.so.2", None)], 1, id="libva-x11"
+        ),
+        pytest.param(
+            [("usr/lib/x86_64-linux-gnu/libva-wayland.so.2", None)],
+            1,
+            id="libva-wayland",
+        ),
+        pytest.param(
+            [("usr/lib/x86_64-linux-gnu/libva-glx.so.2", None)], 1, id="libva-glx"
+        ),
+        pytest.param(
+            [("usr/lib/x86_64-linux-gnu/libva.so.2.2000.0", None)],
+            1,
+            id="libva-versioned",
+        ),
+        pytest.param(
             [("usr/lib/x86_64-linux-gnu/libvdpau.so.1", None)], 1, id="libvdpau"
+        ),
+        # Non-GPU libraries whose names start with "libva"
+        pytest.param(
+            [("usr/lib/ncbi-blast+/libvalid.so", None)], 0, id="libvalid-not-gpu"
+        ),
+        pytest.param(
+            [("usr/lib/x86_64-linux-gnu/libvala-0.56.so.0.0.0", None)],
+            0,
+            id="libvala-not-gpu",
+        ),
+        pytest.param(
+            [("usr/lib/x86_64-linux-gnu/libvamp-sdk.so.2.10.0", None)],
+            0,
+            id="libvamp-sdk-not-gpu",
         ),
         # Multiple libraries
         pytest.param(

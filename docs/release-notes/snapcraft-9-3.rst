@@ -164,6 +164,8 @@ Snapcraft 9.3.1
 
 - `snapcraft#6566 <https://github.com/canonical/snapcraft/issues/6566>`__
   ``PKG_CONFIG_PATH`` gets SDK paths before stage ones
+- `snapcraft#6661 <https://github.com/canonical/snapcraft/issues/6661>`__ gpu
+  linter flags non-GPU libraries whose names start with ``libva``
 
 
 Contributors
