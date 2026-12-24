@@ -2121,6 +2121,59 @@ def test_lifecycle_write_metadata(
     ]
 
 
+def test_lifecycle_write_manifest_stage_snaps(
+    snapcraft_yaml, project_vars, new_dir, mocker
+):
+    """Manifest includes resolved stage-snaps from pull assets."""
+    yaml_data = {
+        "base": "core22",
+        "parts": {
+            "with-snaps": {
+                "plugin": "nil",
+                "stage-snaps": ["foo/latest/stable"],
+            },
+            "without-snaps": {"plugin": "nil"},
+        },
+    }
+    project = Project.unmarshal(snapcraft_yaml(**yaml_data))
+    mocker.patch("snapcraft.parts.PartsLifecycle.run")
+    mocker.patch("snapcraft.pack.pack_snap")
+    mocker.patch("snapcraft.meta.snap_yaml.write")
+    assets = {
+        "with-snaps": {"stage-snaps": ["foo/latest/stable=42"]},
+        "without-snaps": {"stage-snaps": None},
+    }
+    mocker.patch(
+        "snapcraft.parts.lifecycle.PartsLifecycle.get_part_pull_assets",
+        side_effect=lambda *, part_name: assets[part_name],
+    )
+    mock_write_manifest = mocker.patch("snapcraft.meta.manifest.write")
+
+    parsed_args = argparse.Namespace(
+        debug=False,
+        destructive_mode=True,
+        use_lxd=False,
+        enable_manifest=True,
+        ua_token=None,
+        parts=[],
+        manifest_image_information=None,
+    )
+
+    parts_lifecycle._run_command(
+        "prime",
+        project=project,
+        parse_info={},
+        assets_dir=Path(),
+        start_time=datetime.now(),
+        parallel_build_count=8,
+        parsed_args=parsed_args,
+    )
+
+    parts = mock_write_manifest.mock_calls[0].kwargs["parts"]
+    assert parts["with-snaps"]["stage-snaps"] == ["foo/latest/stable=42"]
+    assert "stage-snaps" not in parts["without-snaps"]
+
+
 @pytest.mark.usefixtures("enable_partitions_feature", "project_vars")
 def test_lifecycle_write_component_metadata(
     snapcraft_yaml, new_dir, mocker, stub_component_data

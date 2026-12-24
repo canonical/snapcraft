@@ -219,6 +219,81 @@ def test_generate_manifest(
     ]
 
 
+def test_generate_manifest_uses_stage_snap_pull_assets(
+    monkeypatch, default_project, fake_services, setup_project
+):
+    parts = {
+        "part": {
+            "plugin": "nil",
+            "stage-snaps": ["foo/latest/stable"],
+        }
+    }
+    setup_project(
+        fake_services,
+        {
+            **default_project.marshal(),
+            "parts": parts,
+        },
+    )
+    lifecycle_service = fake_services.get("lifecycle")
+    monkeypatch.setenv("SNAPCRAFT_IMAGE_INFO", "{}")
+    lifecycle_service.get_pull_assets = mock.Mock(
+        return_value={"stage-snaps": ["foo/latest/stable=42"]}
+    )
+    lifecycle_service.get_primed_stage_packages = mock.Mock(return_value=[])
+
+    manifest = lifecycle_service.generate_manifest()
+
+    assert manifest.parts["part"]["stage-snaps"] == ["foo/latest/stable=42"]
+
+
+def test_generate_manifest_omits_empty_stage_snaps(
+    monkeypatch, default_project, fake_services, setup_project
+):
+    parts = {"part": {"plugin": "nil"}}
+    setup_project(
+        fake_services,
+        {
+            **default_project.marshal(),
+            "parts": parts,
+        },
+    )
+    lifecycle_service = fake_services.get("lifecycle")
+    monkeypatch.setenv("SNAPCRAFT_IMAGE_INFO", "{}")
+    lifecycle_service.get_pull_assets = mock.Mock(return_value={"stage-snaps": None})
+    lifecycle_service.get_primed_stage_packages = mock.Mock(return_value=[])
+
+    manifest = lifecycle_service.generate_manifest()
+
+    assert "stage-snaps" not in manifest.parts["part"]
+
+
+def test_generate_manifest_keeps_stage_snaps_without_pull_assets(
+    monkeypatch, default_project, fake_services, setup_project
+):
+    parts = {
+        "part": {
+            "plugin": "nil",
+            "stage-snaps": ["foo/latest/stable"],
+        }
+    }
+    setup_project(
+        fake_services,
+        {
+            **default_project.marshal(),
+            "parts": parts,
+        },
+    )
+    lifecycle_service = fake_services.get("lifecycle")
+    monkeypatch.setenv("SNAPCRAFT_IMAGE_INFO", "{}")
+    lifecycle_service.get_pull_assets = mock.Mock(return_value={})
+    lifecycle_service.get_primed_stage_packages = mock.Mock(return_value=[])
+
+    manifest = lifecycle_service.generate_manifest()
+
+    assert manifest.parts["part"]["stage-snaps"] == ["foo/latest/stable"]
+
+
 @pytest.mark.parametrize("base", ["core24", None])
 @pytest.mark.parametrize("confinement", ["strict", "devmode", "classic"])
 def test_lifecycle_custom_arguments(

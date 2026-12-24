@@ -146,6 +146,8 @@ class Lifecycle(LifecycleService):
             assets = self.get_pull_assets(part_name=name)
             if assets:
                 part["stage-packages"] = assets.get("stage-packages", []) or []
+                if stage_snaps := assets.get("stage-snaps"):
+                    part["stage-snaps"] = stage_snaps
             for key in ("stage", "prime", "stage-packages", "build-packages"):
                 part.setdefault(key, [])
 
