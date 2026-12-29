@@ -18,7 +18,7 @@ Compatibility
 -------------
 
 The KDE neon 6 extension is supported with the core22, core24, and core26 bases.
-Core26 support is experimental. To use it, :ref:`enable experimental extensions
+Core26 support is experimental, to use it, :ref:`enable experimental extensions
 <how-to-enable-experimental-extensions>`.
 
 The KDE neon 5 extension is supported with the core22 base. An older version of
@@ -36,6 +36,10 @@ the extension is also available for core20.
       - Versions
       - Platform snap
       - Build snap
+    * - core26
+      - Qt 6 and KDE Frameworks 6
+      - `kf6-core26 <https://snapcraft.io/kf6-core26>`_
+      - `kf6-core26-sdk <https://snapcraft.io/kf6-core26-sdk>`_
     * - core24
       - Qt 6 and KDE Frameworks 6
       - `kf6-core24 <https://snapcraft.io/kf6-core24>`_
@@ -52,10 +56,11 @@ the extension is also available for core20.
         <https://snapcraft.io/kf5-5-113-qt-5-15-11-core22-sdk>`_
 
 The extensions are designed for C++ based Qt/KDE Frameworks apps. They don't provide the
-bindings needed for PySide2 (Qt for Python) or PyQt apps. The extensions also don't
-provide all of the optional Qt libraries. For example, they don't include Qt3D,
-QtCharts, QtDataVisualization or QtGamepad.
+bindings needed for PyQt apps.
 
+On core26, the KDE neon 6 extension also supports building PySide6 (Qt for Python) apps.
+To opt in, add the `kde-pyside6-core26-sdk
+<https://snapcraft.io/kde-pyside6-core26-sdk>`_ snap to the ``build-snaps``.
 
 Included interfaces
 -------------------
@@ -66,6 +71,9 @@ The KDE neon 6 extension connects the snap to the following runtime content snap
   run-time libraries.
 - The `gtk-common-themes <https://snapcraft.io/gtk-common-themes>`_ snap for common
   icon, cursor and sound themes.
+- From core24 and onwards, the Mesa snap for GPU drivers and libraries. It uses the
+  appropriate mesa snap given the base, eg `mesa-2604 <https://snapcraft.io/mesa-2604>`_
+  for core26.
 
 The extension automatically includes the required plugs for these runtime libraries.
 
@@ -89,15 +97,15 @@ The extension automatically includes the required plugs for these runtime librar
             interface: content
             target: $SNAP/data-dir/sounds
             default-provider: gtk-common-themes
-          kf6-core24:
-            content: kf6-core24-all
+          kf6-core26:
+            content: kf6-core26-all
             interface: content
             target: $SNAP/kf6
-            default-provider: kf6-core24
-          gpu-2404:
+            default-provider: kf6-core26
+          gpu-2604:
             interface: content
-            target: $SNAP/gpu-2404
-            default-provider: mesa-2404
+            target: $SNAP/gpu-2604
+            default-provider: mesa-2604
 
 In addition, the extension adds the following plugs to each app that uses it:
 
@@ -125,9 +133,8 @@ The KDE neon 6 extension depends on two separate snaps -- a build snap and a com
 platform-content snap.
 
 The build snap ensures that the relevant Qt and KDE Frameworks development libraries and
-supporting files are available during the build process. These libraries are sourced
-from the `KDE neon project <https://neon.kde.org>`_, which provides more recent versions
-of Qt and the KDE Frameworks.
+supporting files are available during the build process. The Qt and KDE Frameworks are
+built from source using kde-builder to provide recent versions.
 
 The platform snap makes the corresponding run-time libraries available to the snap when
 it's launched by the user. If the platform snap isn't already present on a user's
@@ -144,7 +151,9 @@ Included build environment variables
 ------------------------------------
 
 The KDE neon 6 extension sets environment variables so the project's parts can build
-correctly. The project's main part receives the following variables.
+correctly. Each of the project's parts receives the following variables.Frameworks
+
+The example is for a core26 project that opts in to PySide6.
 
 .. dropdown:: Included build environment variables from KDE neon 6
 
@@ -152,12 +161,15 @@ correctly. The project's main part receives the following variables.
         :caption: snapcraft.yaml
 
         build-environment:
-          - PATH: /snap/kde-qt6-core24-sdk/current/usr/bin:/snap/kf6-core24-sdk/current/usr/bin${PATH::$PATH}
-          - XDG_DATA_DIRS: $CRAFT_STAGE/usr/share:/snap/kde-qt6-core24-sdk/current/usr/share:/snap/kf6-core24-sdk/current/usr/share:/usr/share${XDG_DATA_DIRS::$XDG_DATA_DIRS}
-          - XDG_CONFIG_HOME: $CRAFT_STAGE/etc/xdg:/snap/kde-qt6-core24-sdk/current/etc/xdg:/snap/kf6-core24-sdk/current/etc/xdg:/etc/xdg${XDG_CONFIG_HOME::$XDG_CONFIG_HOME}
-          - LD_LIBRARY_PATH: /snap/kde-qt6-core24-sdk/current/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}:/snap/kde-qt6-core24-sdk/current/usr/lib:/snap/kf6-core24-sdk/current/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}:/snap/kf6-core24-sdk/current/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/blas:/snap/kf6-core24-sdk/current/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/lapack:/snap/kf6-core24-sdk/current/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libproxy:/snap/kf6-core24-sdk/current/usr/lib:$CRAFT_STAGE/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}:$CRAFT_STAGE/usr/lib:$CRAFT_STAGE/lib/${LD_LIBRARY_PATH::$LD_LIBRARY_PATH}
-          - CMAKE_PREFIX_PATH: $CRAFT_STAGE;/snap/kde-qt6-core24-sdk/current;/snap/kf6-core24-sdk/current;/usr${CMAKE_PREFIX_PATH:;$CMAKE_PREFIX_PATH}
-          - CMAKE_FIND_ROOT_PATH: $CRAFT_STAGE;/snap/kde-qt6-core24-sdk/current;/snap/kf6-core24-sdk/current;/usr${CMAKE_FIND_ROOT_PATH:;$CMAKE_FIND_ROOT_PATH}
+          - PATH: $CRAFT_STAGE/usr/bin:/snap/kde-qt6-core26-sdk/current/usr/bin:/snap/kf6-core26-sdk/current/usr/bin:/snap/kde-pyside6-core26-sdk/current/usr/bin${PATH:+:$PATH}
+          - XDG_DATA_DIRS: $CRAFT_STAGE/usr/share:/snap/kde-qt6-core26-sdk/current/usr/share:/snap/kf6-core26-sdk/current/usr/share${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}
+          - XDG_CONFIG_HOME: $CRAFT_STAGE/etc/xdg:/snap/kde-qt6-core26-sdk/current/etc/xdg:/snap/kf6-core26-sdk/current/etc/xdg${XDG_CONFIG_HOME:+:$XDG_CONFIG_HOME}
+          - LD_LIBRARY_PATH: /snap/kde-qt6-core26-sdk/current/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}:/snap/kde-qt6-core26-sdk/current/usr/lib:/snap/kf6-core26-sdk/current/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}:/snap/mesa-2604/current/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}:/snap/kf6-core26-sdk/current/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/blas:/snap/kf6-core26-sdk/current/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/lapack:/snap/kde-pyside6-core26-sdk/current/usr/lib:/snap/kde-pyside6-core26-sdk/current/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}:/snap/kde-qt6-core26-sdk/current/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libproxy:/snap/kf6-core26-sdk/current/usr/lib:$CRAFT_STAGE/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}:$CRAFT_STAGE/usr/lib:$CRAFT_STAGE/lib/${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+          - CMAKE_PREFIX_PATH: $CRAFT_STAGE/usr:/snap/kde-qt6-core26-sdk/current/usr:/snap/kf6-core26-sdk/current/usr:/snap/kde-pyside6-core26-sdk/current/usr:/usr${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}
+          - PYTHONPATH: /snap/kde-pyside6-core26-sdk/current/usr/lib/python3/dist-packages${PYTHONPATH:+:$PYTHONPATH}
+          - LDFLAGS: -Wl,-rpath-link,/snap/kde-qt6-core26-sdk/current/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/pulseaudio
+              -Wl,-rpath-link,/snap/kf6-core26-sdk/current/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/pulseaudio${LDFLAGS:+
+              $LDFLAGS}
 
 
 Included runtime environment variables
@@ -174,8 +186,8 @@ The main runtime variables apply to the whole snap.
 
         environment:
           SNAP_DESKTOP_RUNTIME: $SNAP/kf6
-          GTK_USE_PORTAL: "1"
-          QT_VERSION: "6"
+          GTK_USE_PORTAL: '1'
+          PLATFORM_PLUG: kf6-core26
 
 .. _kde-neon-extensions-configure-hook:
 
@@ -191,6 +203,7 @@ included by a :ref:`configure hook <how-to-add-a-snap-configuration-configure-ho
           configure:
             command-chain:
               - snap/command-chain/hooks-configure-desktop
+            [...]
 
 The KDE neon 6 extension adds this shell script to the snap through a special part.
 
@@ -203,6 +216,7 @@ The KDE neon 6 extension adds this shell script to the snap through a special pa
           ...
           kde-neon-6/sdk:
             source: /snap/snapcraft/current/share/snapcraft/extensions/desktop/command-chain-kde
+            [...]
 
 The part assembles the shell script from shared scripts in Snapcraft's source:
 
@@ -229,8 +243,9 @@ The KDE neon 6 extension adds the following :ref:`layouts <reference-layouts>`.
             symlink: $SNAP/kf6/usr/share/qt6
 
 The core22 base adds a ``/usr/share/libdrm`` layout, bound to the KF6 content snap.
-The experimental core26 base adds ``/usr/share/Kvantum`` and
-``/usr/libexec/glycin-loaders`` layouts.
+
+The core26 base adds ``/usr/share/Kvantum`` and ``/usr/libexec/glycin-loaders``
+layouts.
 
 
 Included hooks
