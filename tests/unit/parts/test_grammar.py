@@ -22,7 +22,12 @@ import pytest
 from craft_grammar import GrammarProcessor
 
 from snapcraft import errors
-from snapcraft.parts.grammar import process_assumes, process_part, process_parts
+from snapcraft.parts.grammar import (
+    process_assumes,
+    process_package_repositories,
+    process_part,
+    process_parts,
+)
 
 _PROCESSOR = GrammarProcessor(
     arch="amd64",
@@ -221,4 +226,95 @@ def test_process_assumes_invalid_grammar():
     ):
         process_assumes(
             assumes=[{"else": ["feature"]}], arch="amd64", target_arch="amd64"
+        )
+
+
+_PPA_REPO = {"type": "apt", "ppa": "snappy-dev/snapcraft-daily"}
+_PORTS_REPO = {
+    "type": "apt",
+    "architectures": ["$CRAFT_ARCH_BUILD_FOR"],
+    "formats": ["deb", "deb-src"],
+    "components": ["main"],
+    "suites": ["resolute", "resolute-updates"],
+    "key-id": "F6ECB3762474EDA9D21B7022871920D1991BC93C",
+    "url": "http://ports.ubuntu.com/ubuntu-ports",
+}
+
+
+@pytest.mark.parametrize(
+    ("package_repositories", "expected"),
+    [
+        pytest.param([_PPA_REPO], [_PPA_REPO], id="no-grammar"),
+        pytest.param([], [], id="empty-list"),
+        pytest.param(
+            [{"on amd64": [_PORTS_REPO]}], [_PORTS_REPO], id="on-build-on-match"
+        ),
+        pytest.param([{"on riscv64": [_PORTS_REPO]}], [], id="on-build-on-no-match"),
+        pytest.param(
+            [{"on riscv64": [_PORTS_REPO]}, {"else": [_PPA_REPO]}],
+            [_PPA_REPO],
+            id="on-no-match-with-else",
+        ),
+        pytest.param(
+            [{"to riscv64": [_PORTS_REPO]}], [_PORTS_REPO], id="to-target-match"
+        ),
+        pytest.param([{"to amd64": [_PORTS_REPO]}], [], id="to-target-no-match"),
+        pytest.param(
+            [{"on amd64 to riscv64": [_PORTS_REPO]}],
+            [_PORTS_REPO],
+            id="on-to-match",
+        ),
+        pytest.param(
+            [{"on riscv64 to riscv64": [_PORTS_REPO]}], [], id="on-to-no-match"
+        ),
+        pytest.param(
+            [
+                _PPA_REPO,
+                {"to riscv64": [_PORTS_REPO]},
+                {"else": [{"type": "apt", "ppa": "other/ppa"}]},
+            ],
+            [_PPA_REPO, _PORTS_REPO],
+            id="repositories-with-grammar-clauses",
+        ),
+    ],
+)
+def test_process_package_repositories(package_repositories, expected):
+    assert (
+        process_package_repositories(
+            package_repositories=package_repositories,
+            arch="amd64",
+            target_arch="riscv64",
+        )
+        == expected
+    )
+
+
+@pytest.mark.parametrize(
+    "package_repositories",
+    [
+        pytest.param(_PPA_REPO, id="not-a-list"),
+        pytest.param(["ppa:snappy-dev/snapcraft-daily"], id="non-dict-item"),
+        pytest.param([_PPA_REPO, 42], id="mixed-invalid-items"),
+    ],
+)
+def test_process_package_repositories_without_grammar(package_repositories):
+    assert (
+        process_package_repositories(
+            package_repositories=package_repositories,
+            arch="amd64",
+            target_arch="amd64",
+        )
+        == package_repositories
+    )
+
+
+def test_process_package_repositories_invalid_grammar():
+    with pytest.raises(
+        errors.ProjectValidationError,
+        match="Invalid grammar syntax while processing 'package-repositories'",
+    ):
+        process_package_repositories(
+            package_repositories=[{"else": [_PPA_REPO]}],
+            arch="amd64",
+            target_arch="amd64",
         )

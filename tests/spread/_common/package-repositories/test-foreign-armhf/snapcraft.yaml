@@ -18,12 +18,19 @@ package-repositories:
     url: https://ppa.launchpadcontent.net/deadsnakes/ppa/ubuntu
   # Also add the armhf arch for the "ports" repo, to fetch python's deps. We
   # need to do this because the default archives don't have armhf.
-  - type: apt
-    architectures: [ armhf ]
-    components: [ main ]
-    suites: [PORTS-SUITES-PLACEHOLDER]
-    key-id: F6ECB3762474EDA9D21B7022871920D1991BC93C
-    url: http://ports.ubuntu.com/ubuntu-ports
+  # Grammar is used to test that it's processed in the root-level key.
+  - on amd64:
+    - type: apt
+      architectures: [ armhf ]
+      components: [ main ]
+      suites: [PORTS-SUITES-PLACEHOLDER]
+      key-id: F6ECB3762474EDA9D21B7022871920D1991BC93C
+      url: http://ports.ubuntu.com/ubuntu-ports
+  # This clause never matches. If it was selected, the build would fail
+  # because the PPA doesn't exist.
+  - on riscv64:
+    - type: apt
+      ppa: snapcraft-spread/does-not-exist
 
 parts:
   mypart:

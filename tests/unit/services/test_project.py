@@ -244,3 +244,85 @@ class TestAppPreprocessProjectAssumes:
         )
 
         assert project["assumes"] == expected
+
+
+class TestAppPreprocessProjectPackageRepositories:
+    """The project hook resolves grammar in the root-level 'package-repositories' key."""
+
+    @pytest.mark.parametrize(
+        ("build_for", "expected_ppas"),
+        [
+            pytest.param("amd64", ["base/ppa"], id="other-arch"),
+            pytest.param("riscv64", ["base/ppa", "riscv64/ppa"], id="target-arch"),
+        ],
+    )
+    def test_process_package_repositories(
+        self, build_for: str, expected_ppas: list[str]
+    ) -> None:
+        project = {
+            "name": "test-snap",
+            "base": "core26",
+            "package-repositories": [
+                {"type": "apt", "ppa": "base/ppa"},
+                {"to riscv64": [{"type": "apt", "ppa": "riscv64/ppa"}]},
+            ],
+            "parts": {"p1": {"plugin": "nil"}},
+        }
+
+        Project._app_preprocess_project(
+            project, build_on="amd64", build_for=build_for, platform=build_for
+        )
+
+        assert project["package-repositories"] == [
+            {"type": "apt", "ppa": ppa} for ppa in expected_ppas
+        ]
+
+
+@pytest.mark.parametrize(
+    ("build_for", "expected_architectures"),
+    [
+        pytest.param("amd64", None, id="other-arch"),
+        pytest.param("arm64", ["arm64"], id="target-arch"),
+    ],
+)
+def test_render_package_repositories_grammar(
+    fake_services, mocker, build_for, expected_architectures
+):
+    """Grammar is resolved before project variables are expanded and validated."""
+    ports_repo = {
+        "type": "apt",
+        "architectures": ["$CRAFT_ARCH_BUILD_FOR"],
+        "formats": ["deb", "deb-src"],
+        "components": ["main"],
+        "suites": ["noble", "noble-updates"],
+        "key-id": "F6ECB3762474EDA9D21B7022871920D1991BC93C",
+        "url": "http://ports.ubuntu.com/ubuntu-ports",
+    }
+    project_data = {
+        "name": "test-snap",
+        "version": "1.0",
+        "summary": "summary",
+        "description": "description",
+        "base": "core24",
+        "grade": "devel",
+        "confinement": "strict",
+        "platforms": {
+            "amd64": {"build-on": ["amd64"], "build-for": ["amd64"]},
+            "arm64": {"build-on": ["amd64"], "build-for": ["arm64"]},
+        },
+        "package-repositories": [{"to arm64": [ports_repo]}],
+        "parts": {"p1": {"plugin": "nil"}},
+    }
+    project_service = fake_services.get("project")
+    mocker.patch.object(project_service, "_load_raw_project", return_value=project_data)
+
+    project = project_service.render_for(
+        build_for=build_for, build_on="amd64", platform=build_for
+    )
+
+    if expected_architectures is None:
+        assert not project.package_repositories
+    else:
+        assert project.package_repositories == [
+            {**ports_repo, "architectures": expected_architectures}
+        ]

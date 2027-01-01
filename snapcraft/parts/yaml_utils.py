@@ -208,6 +208,15 @@ def apply_yaml(
             assumes=assumes, arch=build_on, target_arch=build_for
         )
 
+    # process grammar after extensions, which may append to 'package-repositories'
+    if package_repositories := yaml_data.get("package-repositories"):
+        craft_cli.emit.debug("Processing grammar for 'package-repositories'.")
+        yaml_data["package-repositories"] = grammar.process_package_repositories(
+            package_repositories=package_repositories,
+            arch=build_on,
+            target_arch=build_for,
+        )
+
     if "parts" in yaml_data:
         yaml_data["parts"] = grammar.process_parts(
             parts_yaml_data=yaml_data["parts"], arch=build_on, target_arch=build_for

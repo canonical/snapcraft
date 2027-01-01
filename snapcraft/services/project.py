@@ -70,6 +70,14 @@ class Project(ProjectService):
             project["assumes"] = grammar.process_assumes(
                 assumes=assumes, arch=build_on, target_arch=build_for
             )
+        # process grammar after extensions, which may append to 'package-repositories'
+        if package_repositories := project.get("package-repositories"):
+            craft_cli.emit.debug("Processing grammar for 'package-repositories'.")
+            project["package-repositories"] = grammar.process_package_repositories(
+                package_repositories=package_repositories,
+                arch=build_on,
+                target_arch=build_for,
+            )
         # craft-parts doesn't allow `parse-info` in parts
         extract_parse_info(project)
         apply_root_packages(project)

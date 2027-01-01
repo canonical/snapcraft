@@ -101,3 +101,31 @@ def process_assumes(*, assumes: Any, arch: str, target_arch: str) -> Any:
         raise errors.ProjectValidationError(
             f"Invalid grammar syntax while processing 'assumes': {err}"
         ) from err
+
+
+def process_package_repositories(
+    *, package_repositories: Any, arch: str, target_arch: str
+) -> Any:
+    """Process grammar for the root-level 'package-repositories' key.
+
+    :param package_repositories: The unprocessed 'package-repositories' data.
+    :param arch: Architecture the project builds on.
+    :param target_arch: Architecture the project builds for.
+
+    :returns: The processed package repositories data.
+    """
+    # Repositories and grammar clauses are both dicts. Anything else is returned
+    # as-is so that project validation reports it.
+    if not isinstance(package_repositories, list) or not all(
+        isinstance(item, dict) for item in package_repositories
+    ):
+        return package_repositories
+
+    processor = GrammarProcessor(arch=arch, target_arch=target_arch)
+
+    try:
+        return processor.process(grammar=package_repositories)
+    except GrammarSyntaxError as err:
+        raise errors.ProjectValidationError(
+            f"Invalid grammar syntax while processing 'package-repositories': {err}"
+        ) from err
