@@ -206,6 +206,30 @@ def test_apply_yaml_processes_assumes_grammar(
     assert yaml_data["assumes"] == expected_assumes
 
 
+@pytest.mark.parametrize(
+    ("build_for", "expected_ppas"),
+    [
+        pytest.param("amd64", ["base/ppa"], id="other-arch"),
+        pytest.param("riscv64", ["base/ppa", "riscv64/ppa"], id="target-arch"),
+    ],
+)
+def test_apply_yaml_processes_package_repositories_grammar(
+    minimal_yaml_data, build_for, expected_ppas
+):
+    minimal_yaml_data["package-repositories"] = [
+        {"type": "apt", "ppa": "base/ppa"},
+        {"to riscv64": [{"type": "apt", "ppa": "riscv64/ppa"}]},
+    ]
+
+    yaml_data = yaml_utils.apply_yaml(
+        minimal_yaml_data, build_on="amd64", build_for=build_for
+    )
+
+    assert yaml_data["package-repositories"] == [
+        {"type": "apt", "ppa": ppa} for ppa in expected_ppas
+    ]
+
+
 def test_get_base(mocker):
     mock_get_effective_base = mocker.patch(
         "snapcraft.parts.yaml_utils.utils.get_effective_base",
