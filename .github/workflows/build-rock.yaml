@@ -54,7 +54,7 @@ jobs:
 
       - name: Build and test rock
         if: matrix.arch == 'amd64'
-        uses: canonical/craft-actions/rockcraft/pack@e7516b4ca506445c62f75062dc688cc54640e6b4 # v1.1.1
+        uses: canonical/craft-actions/rockcraft/pack@88a0380ce7249ee4d7fc8afa3008b1f7d096f369 # v1.1.2
         with:
           path: rocks/${{ matrix.rock }}
           test: true
@@ -62,7 +62,7 @@ jobs:
       # the test suite fails on non-amd64 (snapcraft#6597)
       - name: Build rock
         if: matrix.arch != 'amd64'
-        uses: canonical/craft-actions/rockcraft/pack@e7516b4ca506445c62f75062dc688cc54640e6b4 # v1.1.1
+        uses: canonical/craft-actions/rockcraft/pack@88a0380ce7249ee4d7fc8afa3008b1f7d096f369 # v1.1.2
         with:
           path: rocks/${{ matrix.rock }}
 
